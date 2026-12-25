@@ -1,5 +1,5 @@
 /** Keyboard (by key position, so a Hebrew layout works), touch stick and buttons. */
-export type Act = 'up' | 'down' | 'left' | 'right' | 'fire' | 'pulse' | 'use' | 'turbo' | 'brake' | 'map' | 'menu' | 'next' | 'wall' | 'ping' | 'zin' | 'zout' | 'view' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'w6' | 'w7' | 'slow';
+export type Act = 'up' | 'down' | 'left' | 'right' | 'fire' | 'pulse' | 'use' | 'turbo' | 'brake' | 'map' | 'menu' | 'next' | 'wall' | 'ping' | 'zin' | 'zout' | 'view' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'w6' | 'w7' | 'slow' | 'exit';
 const KEYS: Record<string, Act> = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'fire', KeyJ: 'fire', KeyK: 'pulse', KeyQ: 'pulse', KeyE: 'use', Enter: 'use', KeyF: 'turbo', KeyL: 'turbo', KeyC: 'brake', KeyX: 'brake', KeyM: 'map', Escape: 'menu', KeyP: 'menu',
@@ -58,9 +58,11 @@ export function bindTouch(): void {
   base.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
   const end = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; input.stick.on = false; input.stick.x = input.stick.z = 0; knob.style.transform = ''; };
   base.addEventListener('pointerup', end); base.addEventListener('pointercancel', end);
+  // the hint looks like a button, so it is one
+  document.getElementById('prompt')!.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); input.press('use'); input.release('use'); });
   document.querySelectorAll<HTMLElement>('#pads [data-k]').forEach((b) => {
     const a = b.dataset.k as Act;
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); input.press(a); });
-    for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => input.release(a));
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); input.press(a === 'use' && b.dataset.out ? 'exit' : a); b.setPointerCapture(e.pointerId); });
+    for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { input.release(a); if (a === 'use') input.release('exit'); });
   });
 }
