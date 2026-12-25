@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1030">
+  <meta name="description" content="שליחי הלילה: משחק עולם פתוח ללימוד ניתוב, OSPF, ACL ו-NAT">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23123f8c'/><path d='M8 24V12l8-6 8 6v12' fill='none' stroke='%23ffd23d' stroke-width='4'/></svg>">
+  <title>שליחי הלילה</title>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud" class="hide">
+    <div id="nums" dir="ltr"></div>
+    <canvas id="mini" width="260" height="260" aria-label="מפה קטנה, כוח ואפוד"></canvas>
+    <div id="task"><b></b><span></span></div>
+    <div id="stats"><div class="top"><span id="coins"></span><span id="stars"></span></div><div id="bars"><label>רכב<i class="car"></i></label><label>טורבו<i class="tb"></i></label></div><div id="plate" dir="ltr"></div></div>
+    <div id="panel" class="hide"></div>
+    <div id="clock" class="hide"></div>
+    <div id="boss" class="hide"><b></b><div><i></i></div></div>
+    <div id="holdbar" class="hide"><i></i></div>
+    <div id="prompt" class="hide"></div>
+    <div id="powers"></div>
+    <div id="gear" dir="ltr"><div id="speed"></div><div id="gun"></div><div id="skills"></div><div id="slots"></div></div>
+    <button id="bMenu" type="button" aria-label="תפריט">☰</button>
+    <div id="zoom" dir="ltr"><button type="button" data-z="1" aria-label="להרחיק">−</button><button type="button" data-z="-1" aria-label="לקרב">+</button></div>
+    <div id="stick" dir="ltr"><i></i></div>
+    <div id="pads" dir="ltr">
+      <button type="button" data-k="wall">חומה</button><button type="button" data-k="ping" dir="ltr">Ping</button><button type="button" data-k="next" aria-label="החלפת כלי"></button>
+      <button type="button" data-k="slow">האטה</button><button type="button" data-k="pulse">פולס</button><button type="button" data-k="fire">אש</button>
+      <button type="button" data-k="turbo">טורבו</button><button type="button" data-k="brake">בלם</button><button type="button" data-k="use">שימוש</button>
+    </div>
+  </div>
+  <div id="cross" class="hide"><i></i></div>
+  <div id="toast" role="status"></div>
+  <div id="card" class="hide"></div>
+  <div id="say" class="hide"></div>
+  <div id="screen" class="hide"></div>
+  <div id="lessonsheet" class="hide"></div>
+  <div id="fade"></div>
+  <div id="wait"><b>שליחי הלילה</b><span>בונים את העיר...</span></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
