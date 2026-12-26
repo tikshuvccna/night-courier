@@ -44,11 +44,12 @@ export const sfx = {
   clank: (p: number) => { tone(700 + Math.random() * 500, 260, 0.09, 0.03 + p * 0.09, 'triangle'); hiss(0.07, 0.05 + p * 0.16, 2600); }, splash: () => hiss(1.2, 0.3, 5200), land: (p: number) => { hiss(0.16, 0.1 + p * 0.3, 900); tone(90, 40, 0.18, 0.12 + p * 0.2, 'triangle'); }, slow: () => { tone(900, 120, 0.7, 0.16, 'sine'); tone(450, 60, 0.7, 0.1, 'triangle'); }, bounce: () => tone(520, 900, 0.07, 0.09, 'sine'),
   pulse: () => { tone(120, 900, 0.3, 0.2, 'sine'); hiss(0.4, 0.2, 2400); }, turbo: () => hiss(0.8, 0.3, 4200), door: () => { hiss(0.07, 0.3, 700); tone(170, 90, 0.08, 0.15, 'triangle'); },
   phone: () => { for (let i = 0; i < 6; i++) tone(i % 2 ? 1180 : 960, i % 2 ? 1180 : 960, 0.05, 0.08, 'square', i * 0.06); }, radio: () => { hiss(0.09, 0.07, 5000); tone(1250, 1250, 0.04, 0.05, 'square', 0.05); },
+  spin: () => tone(340 + Math.random() * 300, 300, 0.05, 0.06), jackpot: () => { arp([523, 659, 784, 1047, 1319, 1568, 2093], 0.07, 0.2, 'square'); arp([1047, 1319, 1568, 2093], 0.09, 0.14); },
   siren: () => { tone(560, 860, 0.35, 0.06, 'triangle'); tone(860, 560, 0.35, 0.06, 'triangle', 0.35); }, horn: () => { tone(392, 392, 0.3, 0.11, 'sawtooth'); tone(494, 494, 0.3, 0.1, 'sawtooth'); },
 };
 /** Danger 0 = cruising, 1 = action, 2 = boss. District changes key and colour. */
 export const mood = { district: 1, danger: 0, menu: true };
-const PROG: Record<number, number[]> = { 1: [0, -4, 3, -2], 2: [0, 3, -2, 5], 3: [0, 5, -4, -2], 4: [0, 1, 0, -2], 5: [0, 7, -4, 3], 6: [0, 5, 3, -2], 7: [0, -4, 5, 3], 8: [0, 3, 5, -2] };
+const PROG: Record<number, number[]> = { 1: [0, -4, 3, -2], 2: [0, 3, -2, 5], 3: [0, 5, -4, -2], 4: [0, 1, 0, -2], 5: [0, 7, -4, 3], 6: [0, 5, 3, -2], 7: [0, -4, 5, 3], 8: [0, 3, 5, -2], /* rooms: casino, arcade, quiet */ 9: [0, 5, 7, 5], 10: [0, 3, 7, 10], 11: [0, -3, 5, 0] }, ROOM_BPM: Record<number, number> = { 9: 112, 10: 128, 11: 78 };
 let step = 0, next = 0;
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 function note(h: number, at: number, len: number, vol: number, type: OscillatorType, cut: number): void {
@@ -58,7 +59,7 @@ function note(h: number, at: number, len: number, vol: number, type: OscillatorT
 }
 function beat(): void {
   if (!ac || ac.state !== 'running' || document.hidden || save.opt.music <= 0) { if (ac) next = ac.currentTime + 0.1; return; }
-  const bpm = mood.menu ? 84 : 98 + mood.danger * 13, s16 = 15 / bpm;
+  const bpm = mood.menu ? 84 : ROOM_BPM[mood.district] ?? 98 + mood.danger * 13, s16 = 15 / bpm;
   if (next < ac.currentTime) next = ac.currentTime + 0.05;
   while (next < ac.currentTime + 0.18) {
     const bar = Math.floor(step / 16) % 8, s = step % 16, root = 38 + (mood.district % 3) + PROG[mood.district][Math.floor(bar / 2) % 4], minor = [0, 3, 7, 10, 12, 15];

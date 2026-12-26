@@ -43,7 +43,7 @@ export class Arms {
   damage(w: Arm): number { return w.dmg * (1 + up('signal') * 0.3) * (this.pow.double > 0 ? 2 : 1) * (lessonDone('l38') && Math.random() < 0.12 ? 2 : 1); }
 
   // ---------- wanted level ----------
-  addHeat(n: number): void { const g = this.g; if (g.active || g.boss || g.haven || this.pow.ghost > 0 || g.natT > 0) return; this.heat = Math.min(260, this.heat + n); let s = g.wanted; while (s < 5 && this.heat >= STAR_AT[s]) s++; if (s > g.wanted) { g.wanted = s; g.calmT = 0; g.ui.toast('הפקחים בדרך! רמה ' + s, 'bad'); sfx.siren(); } }
+  addHeat(n: number): void { const g = this.g; if (n >= 3) g.hunt.crime(); if (g.active || g.boss || g.haven || this.pow.ghost > 0 || g.natT > 0) return; this.heat = Math.min(260, this.heat + n); let s = g.wanted; while (s < 5 && this.heat >= STAR_AT[s]) s++; if (s > g.wanted) { g.wanted = s; g.calmT = 0; g.ui.toast(s === 1 ? 'הפקחים בדרך! האטו, או הסתתרו בפארק או במבנה' : 'הפקחים בדרך! רמה ' + s, 'bad'); sfx.siren(); } }
   star(n: number): void { this.heat = n > 0 ? Math.max(this.heat, STAR_AT[n - 1]) : 0; }
   cooled(n: number): void { this.heat = n > 0 ? STAR_AT[n - 1] : 0; }
 

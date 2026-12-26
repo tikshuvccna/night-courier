@@ -39,6 +39,8 @@ export const other = (e: Edge, n: number): number => (e.a === n ? e.b : e.a);
 const PLAN: Record<number, string> = { 1: 'BBPB LBBG BBAA BPBX', 2: 'BSBB LSBG BSAA SBBX', 3: 'XBBP LBBG BPAA BBBB', 4: 'BPBB LBBG BBAA XBBP', 5: 'XBSB LSBG SBAA BBSP', 6: 'BPBP LBPG PBAA XBPB', 7: 'BBBX LBSG BBAA PBBS', 8: 'PBSB LPBG BBAA BPXB' };
 export const place: Record<string, V2> = {};
 const yards: Record<number, V2> = {};
+/** Inside one of the hidden yards. */
+export const yardsAt = (p: V2): boolean => Object.values(yards).some((y) => Math.abs(p.x - y.x) < 6.5 && Math.abs(p.z - y.z) < 7);
 /** Two islands that no road reaches. In tiles: x, z, width, depth. */
 export const ISLES = { loop: [76, 77, 18, 14], rig: [114, 37, 6, 6] } as const;
 
@@ -170,3 +172,20 @@ export const landOf = (tx: number, tz: number): number => { for (const d of DIST
 /** Where a tool lies on the pavement, waiting to be picked up. Three in every district; each comes back after a while. */
 export const racks: { d: number; x: number; z: number; k: string }[] = [];
 for (const d of DISTRICTS) { const R = rng(d.id * 53 + 3), K3 = ['burst', 'flood', 'freeze', 'echo', 'spf', 'lsa']; [[1, 1], [3, 1], [2, 3]].forEach(([i, j], q) => { const n = node(d.id, i, j); racks.push({ d: d.id, x: n.x + (R() < 0.5 ? 8.6 : -8.6), z: n.z - 8.6, k: K3[(d.id * 2 + q * (d.id < 3 ? 1 : 2)) % (d.id < 3 ? 4 : 6)] }); }); }
+
+// ---------- buildings with a door ----------
+export type RoomKind = 'garage' | 'kiosk' | 'tools' | 'clothes' | 'cafe' | 'arcade' | 'casino' | 'home';
+/** x, z = the middle of the front wall; people come in from the south. */
+export interface Door { id: string; d: number; kind: RoomKind; name: string; x: number; z: number }
+const SHOPS: Record<number, RoomKind[]> = { 1: ['home', 'kiosk', 'cafe', 'arcade', 'clothes'], 2: ['kiosk', 'cafe', 'tools', 'arcade'], 3: ['casino', 'arcade', 'cafe', 'clothes', 'tools'], 4: ['kiosk', 'cafe', 'tools', 'arcade'], 5: ['kiosk', 'cafe', 'clothes', 'arcade'], 6: ['kiosk', 'cafe', 'arcade', 'tools'], 7: ['casino', 'arcade', 'cafe', 'clothes'], 8: ['casino', 'kiosk', 'cafe', 'arcade'] };
+export const ROOM_NAME: Record<RoomKind, string> = { garage: 'המוסך', kiosk: 'מכולת 24/7', tools: 'חנות הכלים', clothes: 'המלתחה', cafe: 'קפה השליחים', arcade: 'עולם הארקייד', casino: 'קזינו המזל', home: 'הדירה שלכם' };
+export const doors: Door[] = [];
+for (const d of DISTRICTS) {
+  const G = place['garage' + d.id]; doors.push({ id: 'garage' + d.id, d: d.id, kind: 'garage', name: ROOM_NAME.garage, x: G.x, z: G.z - 11 });
+  const free = buildings.filter((b) => { if (b.dist !== d.id || b.style > 5 || b.w < 12) return false; const x = b.x + b.w / 2, z = b.z + b.d; return [-3, 3].every((o) => { const tx = Math.floor((x + o) / T), tz = Math.floor(z / T); return !solid[at(tx, tz)] && tiles[at(tx, tz)] === K.WALK; }) && ['a', 'b', 'c'].every((k) => Math.hypot(place['phone' + d.id + k].x - x, place['phone' + d.id + k].z - z) > 9); }).map((b) => ({ x: b.x + b.w / 2, z: b.z + b.d }));
+  const used: V2[] = [], start = node(d.id, d.id === 1 ? 0 : 2, d.id === 1 ? 0 : 2);
+  for (const kind of SHOPS[d.id]) {
+    // the first one is close to where people arrive, the others are spread over the district
+    const score = (p: V2) => (used.length ? Math.min(...used.map((u) => Math.hypot(u.x - p.x, u.z - p.z)), 90) : -Math.hypot(start.x - p.x, start.z - p.z)), best = free.filter((p) => !used.includes(p)).sort((a, b) => score(b) - score(a))[0]; if (!best) break; used.push(best); doors.push({ id: kind + d.id, d: d.id, kind, name: ROOM_NAME[kind], ...best });
+  }
+}

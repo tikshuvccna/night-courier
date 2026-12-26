@@ -38,7 +38,7 @@ export class Mates {
 
   /** Tells the room where we are: only what changed, and a sign of life every three seconds. */
   private tell(): void {
-    const g = this.g, c = g.car, me = g.me, L = this.link; if (!L) return; const st = !g.running || g.busy ? 1 : g.active && !this.racing ? 2 : 0;
+    const g = this.g, c = g.car, me = g.me, L = this.link; if (!L) return; const st = !g.running || g.busy || g.inside.on ? 1 : g.active && !this.racing ? 2 : 0;
     const d = { n: save.nick || 'שליח', x: +me.x.toFixed(1), z: +me.z.toFixed(1), a: +me.a.toFixed(2), vx: +(st === 1 ? 0 : me.vx).toFixed(1), vz: +(st === 1 ? 0 : me.vz).toFixed(1), y: +(c ? c.y : g.hop).toFixed(1), k: c ? c.kind : '', p: c ? c.color : '', l: save.look, w: g.arms.id, h: Math.round(c ? clamp(c.hp / c.spec.hp, 0, 1) * 100 : g.hp), s: this.score, st, ts: 0 };
     const key = JSON.stringify(d), t = Date.now(); if (key === this.last && t - this.lastAt < 3000) return; this.last = key; this.lastAt = t; d.ts = L.now(); L.put(d);
   }
@@ -67,14 +67,14 @@ export class Mates {
     else if (d.t === 'ko') { const who = this.list.get(String(d.by)); if (m) m.dizzy = 2; if (d.by === this.id) { this.score++; save.coins += 15; store(); sfx.win(); g.ui.toast(`סחררתם את ${n}! +15`, 'good'); } else g.ui.toast(`${who?.n ?? 'מישהו'} סחרר את ${n}`); }
     else if (d.t === 'race') { const pts = Array.isArray(d.pts) ? d.pts.map(String).filter((s) => /^[1678]\.[0-4]\.[0-4]$/.test(s)).slice(0, 8) : []; if (pts.length < 3 || this.racing) return; this.race = { id: String(d.r), by: n, at: num(d.at, 0, 1e14), pts, fin: [], mine: 0 }; g.ui.card('מרוץ חברים', n + ' פתח מרוץ', 'start'); sfx.phone(); }
     else if (d.t === 'fin' && this.race && d.r === this.race.id) this.done(n, num(d.ms, 0, 1e6));
-    else if (d.t === 'shot' && save.opt.duel && !g.busy && g.running && dist(g.me, { x: num(d.x), z: num(d.z) }) < 90 && String(d.k) in ARMS) {
+    else if (d.t === 'shot' && save.opt.duel && !g.busy && !g.inside.on && g.running && dist(g.me, { x: num(d.x), z: num(d.z) }) < 90 && String(d.k) in ARMS) {
       const k = String(d.k) as ArmId, w = ARMS[k], x = num(d.x), z = num(d.z), a = num(d.a, -100, 100), c = ARM_COL[k], hurt = Math.min(30, w.dmg * (k === 'burst' ? 2 : 1.2)); g.fx.flash(x, z, a, c, 1.5); if (dist(g.me, { x, z }) < 45) sfx.zap();
       if (w.beam) { g.fx.beam(x, z, a, w.range, c, 0.24); const dx = g.me.x - x, dz = g.me.z - z, f = dx * Math.cos(a) + dz * Math.sin(a); if (f > 0 && f < w.range && Math.abs(-dx * Math.sin(a) + dz * Math.cos(a)) < (g.car ? 1.6 : 0.9) && this.open) { this.hurtBy(String(d.id)); g.hurt(hurt, x, z); } }
       else for (let i = 0; i < w.pellets; i++) g.fx.shoot(x, z, a + (w.pellets > 1 ? (i / (w.pellets - 1) - 0.5) * 2 * w.spread : 0), w.v, false, hurt, c, w.blast ? 0.5 : 0.3, { life: w.range / w.v, blast: w.blast, bounce: w.bounce, by: String(d.id) });
     }
   }
   /** Shots of friends count only in free roaming, away from the quiet places. */
-  get open(): boolean { return this.on && save.opt.duel && !this.g.active && !this.g.haven && !this.g.high; }
+  get open(): boolean { return this.on && save.opt.duel && !this.g.active && !this.g.haven && !this.g.high && !this.g.inside.on; }
 
   // ---------- races ----------
   get racing(): boolean { return this.on && this.g.active === 'מרוץ חברים'; }

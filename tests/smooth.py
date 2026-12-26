@@ -1,9 +1,12 @@
-"""The first seconds of play: long frames, shader builds, and how evenly the car moves on screen. smooth.py [hz] [cpu slowdown] [w h]"""
-import sys, json
+"""The first seconds of play: long frames, shader builds, and how evenly the car moves on screen. smooth.py [hz] [cpu slowdown] [w h]
+SLOWGL=1 in the environment pretends the graphics card is weak, so loading itself steps the quality down."""
+import os, sys, json
 from kit import page
 a = [int(x) for x in sys.argv[1:]] + [60, 4, 740, 360][len(sys.argv) - 1:]
 hz, slow, W, H = a
 with page('?m=28&cheat&calm', (W, H), True) as g:
+    if os.environ.get('SLOWGL'):
+        g.add_init_script("const R=WebGL2RenderingContext.prototype.readPixels;WebGL2RenderingContext.prototype.readPixels=function(...a){const t=performance.now();while(performance.now()-t<25);return R.apply(this,a)}"); g.reload(); g.wait_for_function('!!window.__nc', timeout=40000)
     g.context.new_cdp_session(g).send('Emulation.setCPUThrottlingRate', {'rate': slow})
     r = g.evaluate("""async hz=>{const N=__nc.g,P=N.ren.info.programs;const p0=P.length;__nc.ui.start();const c=N.cars.filter(c=>!c.dead&&!c.spec.mode).sort((a,b)=>Math.hypot(a.x-N.me.x,a.z-N.me.z)-Math.hypot(b.x-N.me.x,b.z-N.me.z))[0];if(!N.car&&c)N.enter(c);__nc.input.press('up');const F=[],Q=[];let l=performance.now(),q=N.quality;const t0=l;
       await new Promise(ok=>{const f=()=>{const t=performance.now();F.push([t-t0,t-l]);l=t;if(N.quality!==q){Q.push([Math.round(t-t0),q=N.quality])}const o=N.car?N.car.model||N.car.m:N.body;t-t0>14000?ok():requestAnimationFrame(f)};requestAnimationFrame(f)});
