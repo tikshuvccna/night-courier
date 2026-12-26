@@ -9,14 +9,15 @@ import { wallHit } from './car';
 import type { Game } from './game';
 import { BOSSES } from './story';
 import { roadQ, type RoadQ } from './roadq';
+import type { ArmId } from './arms';
 
-const HP: Record<DroneKind, number> = { noise: 24, spit: 34, loop: 44, flap: 36, tank: 95, thief: 130, bot: 46, cop: 50, heavy: 130, heli: 220, core: 240 };
+const HP: Record<DroneKind, number> = { noise: 24, spit: 34, loop: 44, flap: 36, tank: 95, thief: 130, bot: 46, cop: 50, heavy: 130, heli: 220, core: 240, raider: 44 };
 export class Foe {
   /** law = sent by the wardens; freeze = seconds it stands still. */
-  law = false; freeze = 0; private ph = 0; private side = Math.random() < 0.5 ? 1 : -1; private ice = false;
+  law = false; freeze = 0; /** what a raider shoots with, and drops */ arm: ArmId = 'burst'; private ph = 0; private side = Math.random() < 0.5 ? 1 : -1; private ice = false;
   m: Machine; hp: number; max: number; vx = 0; vz = 0; a = 0; t = Math.random() * 5; cool = 1.5; stun = 0; on = true; r: number; gone = false; node = 0; prev = 0; home: { x: number; z: number };
   constructor(public g: Game, public kind: DroneKind, public x: number, public z: number, public wild = false) {
-    this.m = drone(kind); g.scene.add(this.m); this.hp = this.max = HP[kind]; this.r = kind === 'tank' || kind === 'core' ? 2 : kind === 'loop' ? 1.7 : kind === 'heli' ? 2.6 : kind === 'heavy' ? 1.2 : 1.05; if (this.m.walker) hold(this.m.walker, kind === 'heavy' ? 'flood' : kind === 'cop' ? 'freeze' : 'burst'); this.home = { x, z };
+    this.m = drone(kind); g.scene.add(this.m); this.hp = this.max = HP[kind]; this.r = kind === 'tank' || kind === 'core' ? 2 : kind === 'loop' ? 1.7 : kind === 'heli' ? 2.6 : kind === 'heavy' ? 1.2 : 1.05; if (kind === 'raider') this.arm = (['burst', 'flood', 'freeze', 'echo'] as const)[Math.floor(Math.random() * 4)]; if (this.m.walker) hold(this.m.walker, kind === 'raider' ? this.arm : kind === 'heavy' ? 'flood' : kind === 'cop' ? 'freeze' : 'burst'); this.home = { x, z };
     if (kind === 'thief') { this.node = nearestNode(this).id; this.prev = this.node; }
   }
   get top(): number { return this.kind === 'heli' ? 10.5 : this.kind === 'tank' || this.kind === 'core' ? 5 : this.m.walker ? (this.kind === 'heavy' ? 3.2 : 2.7) : 3.4; }
@@ -26,6 +27,7 @@ export class Foe {
   }
   die(quiet = false): void {
     if (this.gone) return; this.gone = true; this.m.removeFromParent(); if (quiet) return;
+    if (this.kind === 'raider') { const g = this.g; g.folk.fallen(this.m.walker!, this.x, this.z, this.vx, this.vz); save.dizzy++; g.fx.burst(this.x, this.z, '#ffe27a', 12, 9, 2); g.drop('tool', this.x, this.z, true, this.arm); for (let i = 0; i < 4; i++) g.drop('coin', this.x + Math.random() * 4 - 2, this.z + Math.random() * 4 - 2); return; }
     this.g.fx.burst(this.x, this.z, DRONE_COL[this.kind], 22, 14, 2); this.g.fx.ring(this.x, this.z, DRONE_COL[this.kind], 6); this.g.fx.shake += 0.25; sfx.boom();
     if (this.kind === 'core') { this.g.fx.boom(this.x, this.z, 8); this.g.nestDown(this); } if (this.kind === 'heli') this.g.fx.boom(this.x, this.z, 6); save.kills++; if (Math.random() < (this.kind === 'heavy' ? 0.9 : 0.2)) this.g.drop('ammo', this.x + 1, this.z + 1); if (this.kind === 'heavy') this.g.drop('armor', this.x - 1, this.z);
     const n = this.kind === 'tank' || this.kind === 'core' ? 5 : this.kind === 'noise' ? 2 : 3; for (let i = 0; i < n; i++) this.g.drop('coin', this.x + (Math.random() - 0.5) * 4, this.z + (Math.random() - 0.5) * 4); if (Math.random() < 0.16) this.g.drop('heart', this.x, this.z);
@@ -34,8 +36,8 @@ export class Foe {
   private fight(d: number, to: number, fire: boolean): [number, number] {
     const g = this.g, c = DRONE_COL[this.kind], k = this.kind; if (!fire || (!this.law && this.wild && d > 46)) { const h = dist(this, this.home); return [h > 6 ? 3 : 0, Math.atan2(this.home.z - this.z, this.home.x - this.x)]; }
     if (Math.random() < 0.006) this.side *= -1; const near = k === 'heli' ? 11 : k === 'heavy' ? 9 : k === 'cop' ? 7 : 10, far = near + 7;
-    if (this.cool < 0 && d < (k === 'heli' ? 34 : 29)) { const s = (o: number, v: number, n: number) => g.fx.shoot(this.x + Math.cos(to) * 1.2, this.z + Math.sin(to) * 1.2, to + o, v, false, n, c, 0.32); if (k === 'heavy') { this.cool = 2.3; for (const o of [-0.22, 0, 0.22]) s(o, 13, 9); } else if (k === 'heli') { this.cool = 1.9; for (const o of [-0.07, 0.07]) s(o, 18, 7); } else { this.cool = k === 'cop' ? 1.7 : 1.5 + Math.random() * 0.8; s((Math.random() - 0.5) * 0.18, k === 'cop' ? 16 : 14, 7); } g.fx.flash(this.x + Math.cos(to), this.z + Math.sin(to), to, c, 1); sfx.zap(); }
-    const v = k === 'heli' ? 15 : k === 'heavy' ? 4.6 : k === 'cop' ? 7.4 : 6.2; if (d > far) { if (k !== 'heli' && d > 26) { const a = nearestNode(this), b = nearestNode(g.me); if (a !== b) { let best = a, bd = 1e9; for (const e of a.out) { const n = nodes[other(edges[e], a.id)], q = dist(n, g.me); if (q < bd) { bd = q; best = n; } } const n = dist(this, a) > 9 && dist(this, best) > dist(a, best) ? a : best; return [v, Math.atan2(n.z + 7 - this.z, n.x + 7 - this.x)]; } } return [v, to]; } return d < near ? [v * 0.8, to + Math.PI + this.side * 0.5] : [v * 0.6, to + this.side * 1.5];
+    if (this.cool < 0 && d < (k === 'heli' ? 34 : 29)) { const s = (o: number, v: number, n: number) => g.fx.shoot(this.x + Math.cos(to) * 1.2, this.z + Math.sin(to) * 1.2, to + o, v, false, n, c, 0.32); if (k === 'heavy') { this.cool = 2.3; for (const o of [-0.22, 0, 0.22]) s(o, 13, 9); } else if (k === 'raider') { const A = this.arm; this.cool = A === 'burst' ? (this.t % 3 < 1 ? 0.16 : 0.9) : 1.9; if (A === 'flood') for (const o of [-0.24, -0.08, 0.08, 0.24]) s(o, 14, 6); else s((Math.random() - 0.5) * (A === 'burst' ? 0.26 : 0.1), A === 'echo' ? 12 : A === 'freeze' ? 21 : 17, A === 'echo' ? 13 : 6); } else if (k === 'heli') { this.cool = 1.9; for (const o of [-0.07, 0.07]) s(o, 18, 7); } else { this.cool = k === 'cop' ? 1.7 : 1.5 + Math.random() * 0.8; s((Math.random() - 0.5) * 0.18, k === 'cop' ? 16 : 14, 7); } g.fx.flash(this.x + Math.cos(to), this.z + Math.sin(to), to, c, 1); sfx.zap(); }
+    const v = k === 'heli' ? 15 : k === 'heavy' ? 4.6 : k === 'cop' ? 7.4 : k === 'raider' ? 6.8 : 6.2; if (d > far) { if (k !== 'heli' && d > 26) { const a = nearestNode(this), b = nearestNode(g.me); if (a !== b) { let best = a, bd = 1e9; for (const e of a.out) { const n = nodes[other(edges[e], a.id)], q = dist(n, g.me); if (q < bd) { bd = q; best = n; } } const n = dist(this, a) > 9 && dist(this, best) > dist(a, best) ? a : best; return [v, Math.atan2(n.z + 7 - this.z, n.x + 7 - this.x)]; } } return [v, to]; } return d < near ? [v * 0.8, to + Math.PI + this.side * 0.5] : [v * 0.6, to + this.side * 1.5];
   }
   private ram(d: number): void { const g = this.g, c = g.car; if (c && this.on && this.kind !== 'heli' && c.speed > 8 && d < this.r + 1.7) { this.hurt(c.speed * (2.4 + up('armor') * 0.5), true); this.vx = c.vx * 1.3; this.vz = c.vz * 1.3; g.fx.shake += 0.3; if (this.kind === 'tank' || this.kind === 'core' || this.kind === 'heavy') { c.vx *= 0.5; c.vz *= 0.5; } } }
   step(dt: number): void {

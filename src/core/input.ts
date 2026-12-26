@@ -1,8 +1,8 @@
 /** Keyboard (by key position, so a Hebrew layout works), touch stick and buttons. */
-export type Act = 'up' | 'down' | 'left' | 'right' | 'fire' | 'pulse' | 'use' | 'turbo' | 'brake' | 'map' | 'menu' | 'next' | 'wall' | 'ping' | 'zin' | 'zout' | 'view' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'w6' | 'w7' | 'slow' | 'exit';
+export type Act = 'up' | 'down' | 'left' | 'right' | 'fire' | 'pulse' | 'use' | 'turbo' | 'brake' | 'map' | 'menu' | 'next' | 'wall' | 'ping' | 'zin' | 'zout' | 'view' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'w6' | 'w7' | 'slow' | 'exit' | 'jump';
 const KEYS: Record<string, Act> = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'fire', KeyJ: 'fire', KeyK: 'pulse', KeyQ: 'pulse', KeyE: 'use', Enter: 'use', KeyF: 'turbo', KeyL: 'turbo', KeyC: 'brake', KeyX: 'brake', KeyM: 'map', Escape: 'menu', KeyP: 'menu',
+  Space: 'jump', KeyJ: 'fire', KeyK: 'pulse', KeyQ: 'pulse', KeyE: 'use', Enter: 'use', KeyF: 'turbo', KeyL: 'turbo', KeyC: 'brake', KeyX: 'brake', KeyM: 'map', Escape: 'menu', KeyP: 'menu',
   Tab: 'next', KeyG: 'next', KeyR: 'wall', KeyT: 'ping', KeyV: 'view', Equal: 'zin', NumpadAdd: 'zin', Minus: 'zout', NumpadSubtract: 'zout',
   Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', Digit4: 'w4', Digit5: 'w5', Digit6: 'w6', Digit7: 'w7', KeyZ: 'slow', KeyB: 'slow',
 };

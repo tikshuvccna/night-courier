@@ -48,7 +48,7 @@ export const sfx = {
 };
 /** Danger 0 = cruising, 1 = action, 2 = boss. District changes key and colour. */
 export const mood = { district: 1, danger: 0, menu: true };
-const PROG: Record<number, number[]> = { 1: [0, -4, 3, -2], 2: [0, 3, -2, 5], 3: [0, 5, -4, -2], 4: [0, 1, 0, -2], 5: [0, 7, -4, 3] };
+const PROG: Record<number, number[]> = { 1: [0, -4, 3, -2], 2: [0, 3, -2, 5], 3: [0, 5, -4, -2], 4: [0, 1, 0, -2], 5: [0, 7, -4, 3], 6: [0, 5, 3, -2], 7: [0, -4, 5, 3], 8: [0, 3, 5, -2] };
 let step = 0, next = 0;
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 function note(h: number, at: number, len: number, vol: number, type: OscillatorType, cut: number): void {

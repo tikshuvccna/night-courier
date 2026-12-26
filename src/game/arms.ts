@@ -66,7 +66,7 @@ export class Arms {
   shoot(w: Arm): void {
     const g = this.g, me = g.me, c = ARM_COL[this.id], a = this.aim, off = g.car ? 1.4 : 1.1, x = me.x + Math.cos(a) * off, z = me.z + Math.sin(a) * off; g.fx.flash(x, z, a, c, w.blast ? 2.6 : w.pellets > 1 ? 2.4 : 1.5); g.fx.shake += w.blast ? 0.3 : w.pellets > 1 ? 0.2 : 0.045; ({ signal: sfx.shot, burst: sfx.burst, flood: sfx.flood, lsa: sfx.lsa, echo: sfx.boing, spf: sfx.beam, freeze: sfx.freeze })[this.id]();
     if (w.beam) this.beam(w, x, z, a, c); else for (let i = 0; i < w.pellets; i++) { const s = w.pellets > 1 ? (i / (w.pellets - 1) - 0.5) * 2 * w.spread + (Math.random() - 0.5) * 0.07 : (Math.random() - 0.5) * 2 * w.spread; g.fx.shoot(x, z, a + s, w.v * (w.pellets > 1 ? 0.9 + Math.random() * 0.2 : 1), true, this.damage(w), c, w.blast || w.bounce ? 0.42 : 0.2, { life: w.range / w.v, blast: w.blast, bounce: w.bounce }); }
-    this.fright(8, 0.5);
+    g.mates.shot(this.id, x, z, a); this.fright(8, 0.5);
   }
   /** People duck and run. Shooting next to them is noticed. */
   fright(r: number, heat: number): void { const g = this.g, n = g.folk.scare(g.me, r, 3.5); if (n && this.back <= 0) { this.back = 0.4; this.addHeat(heat * Math.min(3, n)); } }

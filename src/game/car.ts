@@ -19,7 +19,7 @@ export function wallHit(b: Body, r: number, ox = 0, oz = 0, bounce = 0.25, solid
   return hit;
 }
 /** An island opens when the guardian before it is beaten. */
-export const openLand = (d: number): boolean => d < 2 || save.bosses.includes(String(d - 1));
+export const openLand = (d: number): boolean => d < 2 || d > 5 || save.bosses.includes(String(d - 1));
 const kind = (tx: number, tz: number): K => tileAt((tx + 0.5) * T, (tz + 0.5) * T), out = (tx: number, tz: number) => tx < -14 || tz < -14 || tx > W + 13 || tz > H + 13;
 /** What stops a boat, a helicopter below the roofs, and a hovercraft. */
 const SOLID = {

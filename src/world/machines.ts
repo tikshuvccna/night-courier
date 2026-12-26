@@ -1,10 +1,10 @@
 /** Drones, the wardens' lift drone, and the five guardians. */
 import * as THREE from 'three';
 import { Bag, glowTex } from './mesh';
-import { lit, metal, robot, type BotKind, type Person } from './people';
+import { lit, metal, robot, type BotKind, type Person, person, raiderLook } from './people';
 import { plane } from './vehicles';
-export type DroneKind = 'noise' | 'spit' | 'loop' | 'flap' | 'tank' | 'thief' | 'heli' | 'core' | BotKind;
-export const DRONE_COL: Record<DroneKind, string> = { noise: '#ff5a6e', spit: '#ffb02e', loop: '#b77bff', flap: '#5fe0ff', tank: '#ff7a3a', thief: '#7dff9a', heli: '#6fc4ff', bot: '#ff4a5e', cop: '#4fb0ff', heavy: '#ffa030', core: '#ff3d6a' };
+export type DroneKind = 'noise' | 'spit' | 'loop' | 'flap' | 'tank' | 'thief' | 'heli' | 'core' | 'raider' | BotKind;
+export const DRONE_COL: Record<DroneKind, string> = { noise: '#ff5a6e', spit: '#ffb02e', loop: '#b77bff', flap: '#5fe0ff', tank: '#ff7a3a', thief: '#7dff9a', heli: '#6fc4ff', bot: '#ff4a5e', cop: '#4fb0ff', heavy: '#ffa030', core: '#ff3d6a', raider: '#ffb347' };
 const geo = new Map<string, [THREE.BufferGeometry, THREE.BufferGeometry]>();
 const blade = (() => { const b = new Bag(); for (const s of [0, Math.PI]) b.at(0, 0, 0, s, () => b.quad([0.05, 0, 0.05], [0.5, 0.02, 0.07], [0.5, 0.0, -0.05], [0.05, 0.02, -0.05], '#dfe6f8')); b.cyl(0, -0.02, 0, 0.06, 0.07, '#1c2138'); return b.geo(); })();
 const bladeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide }), blur = new THREE.MeshBasicMaterial({ color: '#b9c8f0', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }), disc = new THREE.CircleGeometry(0.5, 18).rotateX(-Math.PI / 2);
@@ -13,6 +13,7 @@ export interface Machine extends THREE.Group { spin: THREE.Object3D[]; walker: P
 export function drone(kind: DroneKind): Machine {
   const o = new THREE.Group() as Machine; o.spin = []; o.walker = null;
   if (kind === 'bot' || kind === 'cop' || kind === 'heavy') { o.walker = robot(kind); o.add(o.walker); return o; }
+  if (kind === 'raider') { o.walker = person(raiderLook(), 1.2); o.add(o.walker); return o; }
   if (kind === 'core') return core(o);
   const c = DRONE_COL[kind], s = kind === 'tank' ? 1.6 : kind === 'heli' ? 2.3 : 1, arms: [number, number, number, number][] = kind === 'loop' ? [] : kind === 'heli' ? [[1.15, 0, 1.25, 1.7], [1.15, 0, -1.25, 1.7], [-1.35, 0, 1.25, 1.7], [-1.35, 0, -1.25, 1.7]] : [[1, 0, 1, 1.15], [1, 0, -1, 1.15], [-1, 0, 1, 1.15], [-1, 0, -1, 1.15]];
   let q = geo.get(kind);

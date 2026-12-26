@@ -3,7 +3,7 @@ import { sfx } from '../core/audio';
 import { save, store } from '../core/save';
 import { dist, turnTo, type V2 } from '../core/util';
 import { isSolid, K, T, tileAt } from '../world/layout';
-import { dizzyPose, passer, tumblePose, walkPose, type Person } from '../world/people';
+import { dizzyPose, hold, passer, tumblePose, walkPose, type Person } from '../world/people';
 import { wallHit, type Body } from './car';
 import type { Game } from './game';
 import { floor } from './loose';
@@ -13,7 +13,7 @@ const HEAD = 2.25;
 export class Folk {
   list: Ped[] = []; private told = false; private saved = 0;
   constructor(public g: Game) {}
-  private add(): Ped { const m = passer(); this.g.scene.add(m); const p: Ped = { m, x: -999, z: -999, vx: 0, vz: 0, a: 0, t: 0, v: 1.6 + Math.random() * 1.4, dodge: 0, dir: 0, fear: 0, y: 0, vy: 0, out: '', ot: 0, turn: 0, nerve: Math.random(), cool: 0 }; this.list.push(p); return p; }
+  private add(m = passer()): Ped { this.g.scene.add(m); const p: Ped = { m, x: -999, z: -999, vx: 0, vz: 0, a: 0, t: 0, v: 1.6 + Math.random() * 1.4, dodge: 0, dir: 0, fear: 0, y: 0, vy: 0, out: '', ot: 0, turn: 0, nerve: Math.random(), cool: 0 }; this.list.push(p); return p; }
   /** Keeps the pavements around the player busy. */
   fill(max: number): void {
     const me = this.g.me; while (this.list.length < max) this.add(); while (this.list.length > max + 6) this.list.pop()!.m.removeFromParent();
@@ -22,6 +22,8 @@ export class Folk {
   private reset(p: Ped, x: number, z: number): void { p.x = x; p.z = z; p.vx = p.vz = p.vy = p.y = p.fear = p.dodge = p.ot = 0; p.out = ''; p.m.visible = true; p.m.scale.setScalar(1.15); p.m.rotation.set(0, 0, 0); p.nerve = Math.random(); }
   /** Someone steps out of a car and runs. */
   leaves(x: number, z: number, a: number, scared: number): void { const me = this.g.me, p = this.list.find((q) => !q.out && dist(q, me) > 40) ?? (this.list.length < 40 ? this.add() : null); if (!p) return; this.reset(p, x - Math.sin(a) * 2.4, z + Math.cos(a) * 2.4); p.dodge = 0.5; p.cool = 1.5; p.vx = -Math.sin(a) * 7; p.vz = Math.cos(a) * 7; p.fear = scared; }
+  /** A raider who lost: flies back, sits down dizzy, vanishes, and comes back one day as an honest passer-by. */
+  fallen(m: Person, x: number, z: number, vx: number, vz: number): void { hold(m, ''); this.g.scene.add(m); const p = this.add(m); this.reset(p, x, z); this.hit(p, vx || 1, vz, 11, false); }
   scare(at: V2, r: number, t: number): number { let n = 0; for (const p of this.list) if (!p.out && dist(p, at) < r) { p.fear = t; n++; } return n; }
   /** Somebody was hit. force = metres a second; big ones fly. */
   hit(p: Ped, vx: number, vz: number, force: number, mine: boolean): boolean {

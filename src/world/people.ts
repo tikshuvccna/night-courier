@@ -124,6 +124,9 @@ export const HERO: Record<0 | 1, Look> = {
   1: { skin: '#e2ab84', hair: '#6b3b22', style: 'pony', wear: 'jacket', top: '#ff7a3d', top2: '#f4f7ff', legs: '#2d3560', shoe: '#f4f6fb', phones: true, bag: 'courier' },
 };
 export const hero = (look: 0 | 1): Person => person(HERO[look], 1.22, true);
+/** Parcel raiders: hoods, dark clothes and one loud colour. Four looks, so they are built once. */
+let raid = 0;
+export const raiderLook = (): Look => { const i = raid++ % 4; return { skin: ['#e2ab84', '#a8714a', '#c98d62', '#d79c70'][i], hair: '#1f1a20', style: i % 2 ? 'scarf' : 'short', wear: i % 2 ? 'jacket' : 'hoodie', top: '#23263a', top2: ['#ff7a3a', '#c94fff', '#3affb0', '#ff4a6a'][i], legs: '#191c2c', shoe: ['#ff7a3a', '#c94fff', '#3affb0', '#ff4a6a'][i], hat: i % 2 ? '' : 'beanie', hatCol: '#14162a', glasses: true, bag: 'side' }; };
 export const CAST: Record<string, Look> = {
   yona: { skin: '#e8bd98', hair: '#eceef4', style: 'short', wear: 'vest', top: '#6d8f5a', top2: '#5c7d4b', legs: '#5a4a3f', shoe: '#5a3b28', hat: 'cap', hatCol: '#7d5a3a', beard: true }, shiraz: { skin: '#c98d62', hair: '#1f1a20', style: 'long', wear: 'coat', top: '#24407e', top2: '#f4f7ff', legs: '#1f2438', shoe: '#2a2c3a', hat: 'captain' },
   amit: { skin: '#e2ab84', hair: '#c9763a', style: 'side', wear: 'hoodie', top: '#8a5be0', top2: '#ffd23d', legs: '#2b355e', shoe: '#e9edf6', glasses: true }, levia: { skin: '#a8714a', hair: '#241812', style: 'curly', wear: 'jacket', top: '#b8433a', top2: '#2a2c3a', legs: '#1f2438', shoe: '#2a2c3a' },

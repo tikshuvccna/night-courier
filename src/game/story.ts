@@ -15,7 +15,7 @@ export type Step =
   | { t: 'say'; lines: Line[] } | { t: 'go'; at: string; text: string; time?: number; pack?: boolean } | { t: 'signs'; n: number; topic: Topic; text: string; hard?: number }
   | { t: 'gates'; n: number; topics: Topic[]; text: string; hard?: number } | { t: 'drones'; at: string; kinds: DroneKind[]; text: string } | { t: 'race'; pts: string[]; time: number; text: string }
   | { t: 'chase'; from: string; hp: number; text: string } | { t: 'hold'; at: string; secs: number; kinds: DroneKind[]; text: string } | { t: 'evade'; stars: number; text: string; swap?: boolean }
-  | { t: 'cut'; pts: string[]; text: string } | { t: 'lesson'; id: string } | { t: 'boss'; n: number } | { t: 'end' };
+  | { t: 'cut'; pts: string[]; text: string } | { t: 'wait'; until: () => number; text: string } | { t: 'lesson'; id: string } | { t: 'boss'; n: number } | { t: 'end' };
 export interface Mission { d: number; title: string; at: string; pay: number; steps: Step[] }
 export const spot = (s: string): V2 => { if (place[s]) return place[s]; const [d, i, j] = s.split('.').map(Number), n = node(d, i, j); return { x: n.x, z: n.z }; };
 const say = (...lines: Line[]): Step => ({ t: 'say', lines });

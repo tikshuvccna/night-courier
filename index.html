@@ -12,8 +12,8 @@
   <canvas id="view"></canvas>
   <div id="hud" class="hide">
     <div id="nums" dir="ltr"></div>
-    <canvas id="mini" width="260" height="260" aria-label="מפה קטנה, כוח ואפוד"></canvas>
-    <div id="task"><b></b><span></span></div>
+    <canvas id="mini" width="260" height="260" role="button" aria-label="מפה קטנה, כוח ואפוד. לחיצה פותחת את המפה הגדולה"></canvas>
+    <div id="task"><b></b><span></span><div id="roam" class="hide"><i></i><em></em></div></div>
     <div id="stats"><div class="top"><span id="coins"></span><span id="stars"></span></div><div id="bars"><label>רכב<i class="car"></i></label><label>טורבו<i class="tb"></i></label></div><div id="plate" dir="ltr"></div></div>
     <div id="panel" class="hide"></div>
     <div id="clock" class="hide"></div>
@@ -24,10 +24,11 @@
     <div id="gear" dir="ltr"><div id="speed"></div><div id="gun"></div><div id="skills"></div><div id="slots"></div></div>
     <button id="bMenu" type="button" aria-label="תפריט">☰</button>
     <div id="zoom" dir="ltr"><button type="button" data-z="1" aria-label="להרחיק">−</button><button type="button" data-z="-1" aria-label="לקרב">+</button></div>
+    <button id="bNet" type="button" class="hide" aria-label="חברים בעיר"></button>
     <div id="stick" dir="ltr"><i></i></div>
     <div id="pads" dir="ltr">
       <button type="button" data-k="wall">חומה</button><button type="button" data-k="ping" dir="ltr">Ping</button><button type="button" data-k="next" aria-label="החלפת כלי"></button>
-      <button type="button" data-k="slow">האטה</button><button type="button" data-k="pulse">פולס</button><button type="button" data-k="fire">אש</button>
+      <button type="button" data-k="slow">האטה</button><button type="button" data-k="jump">קפיצה</button><button type="button" data-k="pulse">פולס</button><button type="button" data-k="fire">אש</button>
       <button type="button" data-k="turbo">טורבו</button><button type="button" data-k="brake">בלם</button><button type="button" data-k="use">שימוש</button>
     </div>
   </div>

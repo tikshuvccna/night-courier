@@ -3,16 +3,20 @@
  * One tile is 6 metres. x grows to the east, z grows to the south.
  */
 import { rng, type V2 } from '../core/util';
-export const T = 6, DS = 46, PITCH = 62, W = 172, H = 110, M = 1;
+export const T = 6, DS = 46, PITCH = 62, W = 234, H = 172, M = 1;
 export const LINES = [2, 12, 22, 32, 42];
 export const enum K { WATER, ROAD, WALK, LOT, GRASS, PLAZA, BRIDGE, SAND }
 export interface District { id: number; name: string; prefix: string; gx: number; gz: number; tint: string; neon: string[]; lesson: string; low: number; high: number }
 export const DISTRICTS: District[] = [
-  { id: 1, name: 'הרובע הישן', prefix: '172.16.0.0/16', gx: 0, gz: 0, tint: '#ffb066', neon: ['#ffb347', '#ff7a59', '#ffe08a'], lesson: 'l36', low: 6, high: 11 },
-  { id: 2, name: 'הנמל', prefix: '10.0.0.0/8', gx: 1, gz: 0, tint: '#4fd6c8', neon: ['#3ff0d0', '#ffd23d', '#ff6b4a'], lesson: 'l37', low: 7, high: 13 },
-  { id: 3, name: 'המרכז', prefix: 'Area 0', gx: 2, gz: 0, tint: '#ff5fc4', neon: ['#ff4fd8', '#5fd4ff', '#a78bff'], lesson: 'l38', low: 14, high: 30 },
-  { id: 4, name: 'רובע השומרים', prefix: '192.168.0.0/16', gx: 2, gz: 1, tint: '#ff6058', neon: ['#ff4545', '#ffb020', '#ffffff'], lesson: 'l39', low: 8, high: 16 },
-  { id: 5, name: 'נמל התעופה', prefix: 'האינטרנט', gx: 1, gz: 1, tint: '#7aa2ff', neon: ['#7ab8ff', '#c8f4ff', '#8dffb8'], lesson: 'l40', low: 9, high: 20 },
+  { id: 1, name: 'הרובע הישן', prefix: '172.16.0.0/16', gx: 1, gz: 0, tint: '#ffb066', neon: ['#ffb347', '#ff7a59', '#ffe08a'], lesson: 'l36', low: 6, high: 11 },
+  { id: 2, name: 'הנמל', prefix: '10.0.0.0/8', gx: 2, gz: 0, tint: '#4fd6c8', neon: ['#3ff0d0', '#ffd23d', '#ff6b4a'], lesson: 'l37', low: 7, high: 13 },
+  { id: 3, name: 'המרכז', prefix: 'Area 0', gx: 3, gz: 0, tint: '#ff5fc4', neon: ['#ff4fd8', '#5fd4ff', '#a78bff'], lesson: 'l38', low: 14, high: 30 },
+  { id: 4, name: 'רובע השומרים', prefix: '192.168.0.0/16', gx: 3, gz: 1, tint: '#ff6058', neon: ['#ff4545', '#ffb020', '#ffffff'], lesson: 'l39', low: 8, high: 16 },
+  { id: 5, name: 'נמל התעופה', prefix: 'האינטרנט', gx: 2, gz: 1, tint: '#7aa2ff', neon: ['#7ab8ff', '#c8f4ff', '#8dffb8'], lesson: 'l40', low: 9, high: 20 },
+  // the west coast: three islands that are open from the first minute. No story there, only free play; their centres repeat a lesson
+  { id: 6, name: 'גבעות IPv6', prefix: '2001:db8::/32', gx: 0, gz: 0, tint: '#7dff9a', neon: ['#7dff9a', '#ffe08a', '#8dffea'], lesson: 'l36', low: 5, high: 10 },
+  { id: 7, name: 'קריית הענן', prefix: '203.0.113.0/24', gx: 0, gz: 1, tint: '#b98bff', neon: ['#b98bff', '#5fd4ff', '#ff7ad9'], lesson: 'l38', low: 12, high: 26 },
+  { id: 8, name: 'חוף הדגים', prefix: '198.51.100.0/24', gx: 0, gz: 2, tint: '#ffd23d', neon: ['#ffd23d', '#ff7a59', '#4fd6c8'], lesson: 'l37', low: 5, high: 9 },
 ];
 export interface Node { id: number; d: number; i: number; j: number; x: number; z: number; out: number[] }
 export interface Edge { id: number; a: number; b: number; len: number; cost: number; bridge: number; name: string }
@@ -32,12 +36,14 @@ export const districtAt = (x: number, z: number): District => {
 export const node = (d: number, i: number, j: number): Node => nodes[(d - 1) * 25 + j * 5 + i];
 export const other = (e: Edge, n: number): number => (e.a === n ? e.b : e.a);
 /** The kind of every block (row by row). L lesson plaza, G garage plaza, A arena, P park, S special, B buildings, X buildings around a hidden yard. */
-const PLAN: Record<number, string> = { 1: 'BBPB LBBG BBAA BPBX', 2: 'BSBB LSBG BSAA SBBX', 3: 'XBBP LBBG BPAA BBBB', 4: 'BPBB LBBG BBAA XBBP', 5: 'XBSB LSBG SBAA BBSP' };
+const PLAN: Record<number, string> = { 1: 'BBPB LBBG BBAA BPBX', 2: 'BSBB LSBG BSAA SBBX', 3: 'XBBP LBBG BPAA BBBB', 4: 'BPBB LBBG BBAA XBBP', 5: 'XBSB LSBG SBAA BBSP', 6: 'BPBP LBPG PBAA XBPB', 7: 'BBBX LBSG BBAA PBBS', 8: 'PBSB LPBG BBAA BPXB' };
 export const place: Record<string, V2> = {};
 const yards: Record<number, V2> = {};
 /** Two islands that no road reaches. In tiles: x, z, width, depth. */
-export const ISLES = { loop: [14, 77, 18, 14], rig: [52, 37, 6, 6] } as const;
+export const ISLES = { loop: [76, 77, 18, 14], rig: [114, 37, 6, 6] } as const;
 
+/** The number of a bridge that is never closed. */
+const FREE_BRIDGE = 9;
 function build(): void {
   for (const d of DISTRICTS) {
     const [ox, oz] = origin(d), R = rng(d.id * 977 + 5);
@@ -92,7 +98,7 @@ function build(): void {
     else for (let z = az + 44; z < bz + 2; z++) for (const s of [0, 1]) pave(ax + 22 + s, z);
     link(A.gz === B.gz ? node(a, 4, 2) : node(a, 2, 4), A.gz === B.gz ? node(b, 0, 2) : node(b, 2, 0), opens);
   };
-  bridge(1, 2, 2); bridge(2, 3, 3); bridge(3, 4, 4); bridge(5, 4, 5); bridge(2, 5, 6);
+  bridge(1, 2, 2); bridge(2, 3, 3); bridge(3, 4, 4); bridge(5, 4, 5); bridge(2, 5, 6); bridge(6, 1, FREE_BRIDGE); bridge(6, 7, FREE_BRIDGE); bridge(7, 8, FREE_BRIDGE);
   { const [x0, z0, w, h] = ISLES.loop; for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) { const e = Math.min(x, z, w - 1 - x, h - 1 - z), corner = Math.min(x, w - 1 - x) + Math.min(z, h - 1 - z); if (corner < 2) continue; tiles[at(x0 + x, z0 + z)] = e < 1 || corner < 4 ? K.SAND : x > 5 && x < 13 && z > 3 && z < 11 ? K.PLAZA : K.GRASS; }
     for (let z = 0; z < 2; z++) for (let x = 0; x < 6; x++) { solid[at(x0 + 6 + x, z0 + 2 + z)] = 1; tiles[at(x0 + 6 + x, z0 + 2 + z)] = K.LOT; } buildings.push({ x: (x0 + 6) * T, z: (z0 + 2) * T, w: 6 * T, d: 2 * T, h: 6, style: 8, roof: 0, dist: 2, seed: 5151 }); place.loop = { x: (x0 + 9) * T, z: (z0 + 8) * T }; }
   { const [x0, z0, w, h] = ISLES.rig; for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) tiles[at(x0 + x, z0 + z)] = K.PLAZA; place.rig = { x: (x0 + 3) * T, z: (z0 + 3) * T }; }
@@ -143,6 +149,9 @@ export const secrets: Secret[] = [
   { id: 'unit', name: 'בסיס הימ"מ', hint: 'ברובע השומרים יש בסיס בלי שלט. הכניסה צרה.', gift: 'רכב ימ"מ נוסף למוסך', ...Y(4), r: 6, car: 'unit' },
   { id: 'lost', name: 'תחנה 404', hint: 'ליד שדה התעופה עוצר אוטובוס שלא מופיע בשום לוח זמנים.', gift: 'קו 404 נוסף למוסך', ...Y(5), r: 6, car: 'ghost' },
   { id: 'loop', name: 'האי הביתה 127.0.0.1', hint: 'בים, מדרום לרובע הישן, יש אי שתמיד מחזיר אתכם הביתה. מגיעים בסירה, במסוק או במנהרה.', gift: 'נגמ"ש קשר נוסף למוסך', x: place.loop.x, z: place.loop.z, r: 17, car: 'apc' },
+  { id: 'dual', name: 'חצר Dual Stack', hint: 'בגבעות IPv6 יש חצר ששני עולמות גרים בה יחד.', gift: 'שני עולמות, חצר אחת. מצאתם אותה', ...Y(6), r: 6 },
+  { id: 'rain', name: 'חדר השרתים שבענן', hint: 'בקריית הענן, בין המגדלים, חצר אחת מזמזמת כל הלילה.', gift: 'כאן שמורים כל הגיבויים של העיר', ...Y(7), r: 6 },
+  { id: 'pearl', name: 'חצר הפנינים', hint: 'בחוף הדגים מישהו מחביא אוסף מאחורי הבתים.', gift: 'אוסף הפנינים של קפטן שירז', ...Y(8), r: 6 },
   { id: 'rig', name: 'אסדת הנתונים', hint: 'בין הרובע הישן לנמל עומדת אסדה באמצע המים.', gift: 'רחפת נוספה למוסך', x: place.rig.x, z: place.rig.z, r: 11, car: 'hover' },
 ];
 /** Both ends of the tunnel. */
@@ -151,10 +160,13 @@ export interface Berth { k: string; x: number; z: number; a: number; c: string; 
 export const fleet: Berth[] = [];
 {
   const N = -Math.PI / 2, side = ['speed', 'fisher', 'speed', 'jet', 'patrol'], top = ['jet', 'patrol', 'jet', 'speed', 'speed'], C = ['#e8493f', '#2f8fe0', '#f2b632', '#35b06f', '#8a5be0'];
-  for (const d of DISTRICTS) { const [ox, oz] = origin(d), g = place['garage' + d.id]; fleet.push({ k: side[d.id - 1], x: ox * T - 2.9, z: (oz + 16) * T, a: N, c: C[d.id - 1] }, { k: top[d.id - 1], x: (ox + 14) * T, z: oz * T - 2.9, a: 0, c: C[d.id % 5] }); if (d.id % 2) fleet.push({ k: 'heli', x: g.x + 11.5, z: g.z + 7.5, a: N, c: C[(d.id + 1) % 5], pad: true }); }
+  for (const d of DISTRICTS) { const [ox, oz] = origin(d), g = place['garage' + d.id]; fleet.push({ k: side[(d.id - 1) % 5], x: ox * T - 2.9, z: (oz + 16) * T, a: N, c: C[(d.id - 1) % 5] }, { k: top[(d.id - 1) % 5], x: (ox + 14) * T, z: oz * T - 2.9, a: 0, c: C[d.id % 5] }); if (d.id % 2) fleet.push({ k: 'heli', x: g.x + 11.5, z: g.z + 7.5, a: N, c: C[(d.id + 1) % 5], pad: true }); }
   const l = place.loop, r = place.rig, y = (k: string, d: number, c = '#f2f4fa') => fleet.push({ k, x: Y(d).x - 3, z: Y(d).z + 0.4, a: Math.PI / 2, c });
   y('monster', 2, '#35b06f'); y('light', 3); y('unit', 4); y('ghost', 5);
   fleet.push({ k: 'mheli', x: l.x + 10, z: l.z + 5, a: N, c: '#6d7650', pad: true }, { k: 'apc', x: l.x - 6, z: l.z - 6, a: 0, c: '#6d7650' }, { k: 'jeep', x: l.x + 6, z: l.z - 8, a: 0, c: '#7a8456' }, { k: 'patrol', x: l.x, z: (ISLES.loop[1] + ISLES.loop[3]) * T + 3.2, a: 0, c: '#e8edf8' }, { k: 'hover', x: r.x - 4, z: r.z + 2, a: N, c: '#8a5be0' }, { k: 'jet', x: (ISLES.rig[0]) * T - 2.4, z: r.z, a: N, c: '#f2b632' });
 }
 /** The district whose land a tile belongs to; 0 at sea and on the hidden islands. */
 export const landOf = (tx: number, tz: number): number => { for (const d of DISTRICTS) { const [ox, oz] = origin(d); if (tx >= ox && tz >= oz && tx < ox + DS && tz < oz + DS) return d.id; } return 0; };
+/** Where a tool lies on the pavement, waiting to be picked up. Three in every district; each comes back after a while. */
+export const racks: { d: number; x: number; z: number; k: string }[] = [];
+for (const d of DISTRICTS) { const R = rng(d.id * 53 + 3), K3 = ['burst', 'flood', 'freeze', 'echo', 'spf', 'lsa']; [[1, 1], [3, 1], [2, 3]].forEach(([i, j], q) => { const n = node(d.id, i, j); racks.push({ d: d.id, x: n.x + (R() < 0.5 ? 8.6 : -8.6), z: n.z - 8.6, k: K3[(d.id * 2 + q * (d.id < 3 ? 1 : 2)) % (d.id < 3 ? 4 : 6)] }); }); }

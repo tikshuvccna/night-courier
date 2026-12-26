@@ -62,8 +62,12 @@ else:
         time.sleep(.5); print('lesson open', ev("!document.getElementById('lessonsheet').classList.contains('hide')")); ev("document.querySelector('#lessonsheet .back').click()"); time.sleep(6)
         print('after leaving: open again?', ev("!document.getElementById('lessonsheet').classList.contains('hide')||!document.getElementById('say').classList.contains('hide')"), 'prompt', ev("document.getElementById('prompt').textContent"), 'active', ev('__nc.g.active')); shot(g, 'left')
         # tow truck
-        ev("import('/src/world/layout.ts').then(L=>{const n=L.node(2,4,4);__nc.g.put({x:n.x,z:n.z});__nc.save.freeTime=12*60-1})"); time.sleep(3.5); print('tow: near hub', ev("import('/src/world/layout.ts').then(L=>Math.round(Math.hypot(__nc.g.me.x-L.place.hub2.x,__nc.g.me.z-L.place.hub2.z)))"), 'freeTime', ev('Math.round(__nc.save.freeTime)'))
+        ev("import('/src/world/layout.ts').then(L=>{const n=L.node(2,4,4);__nc.g.put({x:n.x,z:n.z});__nc.save.freeTime=7*60-1})"); time.sleep(3.5); print('tow: near hub', ev("import('/src/world/layout.ts').then(L=>Math.round(Math.hypot(__nc.g.me.x-L.place.hub2.x,__nc.g.me.z-L.place.hub2.z)))"), 'freeTime', ev('Math.round(__nc.save.freeTime)'))
         # wreck, on foot, enter
+        # the tow starts the waiting mission by itself: leave its lesson, then get into a car
+        for _ in range(6): ev("document.getElementById('say').classList.contains('hide')||document.getElementById('say').click()"); time.sleep(.3)
+        print('tow opened the lesson', ev("!document.getElementById('lessonsheet').classList.contains('hide')")); ev("document.querySelector('#lessonsheet .back')?.click()"); time.sleep(.5)
+        if ev('!__nc.g.car'): ev("{const n=__nc.g;n.add('taxi','#f2b632',n.me.x+3,n.me.z,0);}0"); time.sleep(.2); g.keyboard.press('e'); time.sleep(.4)
         ev("__nc.g.safe=0;__nc.g.wreck(__nc.g.car)"); time.sleep(.5); print('on foot', ev('!__nc.g.car')); g.keyboard.down('d'); time.sleep(.6); g.keyboard.up('d'); shot(g, 'foot')
         ev("{const n=__nc.g,c=n.add('taxi','#f2b632',n.me.x+3,n.me.z,0);}"); time.sleep(.2); g.keyboard.press('e'); time.sleep(.3); print('in car again', ev('!!__nc.g.car'))
         ev("__nc.g.wanted=2"); time.sleep(3); g.keyboard.press('m'); time.sleep(.3); shot(g, 'map'); g.keyboard.press('m'); time.sleep(.2); g.keyboard.press('Escape'); time.sleep(.3); print('paused', ev("document.querySelector('.bhead h2').textContent")); ev('__nc.ui.closeScreen()')
