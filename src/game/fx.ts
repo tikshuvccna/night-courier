@@ -23,6 +23,8 @@ export class Fx {
   }
   burst(x: number, z: number, c: string, n = 12, v = 9, y = 1.2): void { for (let i = 0; i < n && this.bits.length < 320; i++) { const a = Math.random() * 7, q = v * (0.3 + Math.random()); this.bits.push({ x, y, z, vx: Math.cos(a) * q, vy: 2 + Math.random() * v * 0.7, vz: Math.sin(a) * q, t: 0, life: 0.35 + Math.random() * 0.5, s: 0.08 + Math.random() * 0.17, c, g: 16 }); } }
   smoke(x: number, z: number, y = 1.2, s = 0.5): void { if (this.puffs.length < 110) this.puffs.push({ x, y, z, vx: Math.random() - 0.5, vy: 1.8 + Math.random(), vz: Math.random() - 0.5, t: 0, life: 1.3, s, grow: 1.5, c: '#5a6078', hot: false }); }
+  steam(x: number, z: number): void { if (this.puffs.length < 80) this.puffs.push({ x: x + Math.random() - 0.5, y: 0.3, z: z + Math.random() * 0.6 - 0.3, vx: 0.5, vy: 1.9 + Math.random(), vz: -0.3, t: 0, life: 1.7 + Math.random() * 0.7, s: 0.16, grow: 0.95, c: '#8f9cc8', hot: false }); }
+  spark(x: number, z: number, c: string): void { this.glows.push({ x, z, y: 0.7 + Math.random() * 1.6, s: 0.7, t: 0, life: 1.1, c }); }
   /** A white puff with sparkles: somebody went home. */
   poof(x: number, z: number): void { for (let i = 0; i < 9 && this.puffs.length < 110; i++) { const a = i / 9 * 6.28; this.puffs.push({ x: x + Math.cos(a) * 0.3, y: 0.7 + Math.random(), z: z + Math.sin(a) * 0.3, vx: Math.cos(a) * 3.4, vy: 0.8 + Math.random() * 1.6, vz: Math.sin(a) * 3.4, t: 0, life: 0.55 + Math.random() * 0.25, s: 0.24, grow: 0.5, c: i % 3 ? '#ffffff' : '#ffe9a8', hot: false }); } this.burst(x, z, '#ffe27a', 10, 6); this.burst(x, z, '#8dffea', 5, 5); }
   /** One frame of a broken hydrant. */

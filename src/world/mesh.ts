@@ -9,7 +9,18 @@ const mixed = new Map<string, string>();
 /** A colour made darker or lighter. */
 export const shadeOf = (c: string, k: number): string => { const q = c + Math.round(k * 50); let t = mixed.get(q); if (!t) mixed.set(q, t = '#' + new THREE.Color(c).multiplyScalar(Math.round(k * 50) / 50).getHexString()); return t; };
 export class Bag {
+  /** Smaller = fewer corners on round shapes. */
+  static fine = 1;
   p: number[] = []; n: number[] = []; c: number[] = []; u: number[] = [];
+  /** Extra darkness by place, e.g. low down or facing the ground. */
+  ao: ((x: number, y: number, z: number, ny: number) => number) | null = null;
+  /** Which two bones hold a point, and how much of the second one. */
+  bone: ((x: number, y: number, z: number) => [number, number, number]) | null = null;
+  private sk: number[] = []; private wh: number[] = []; private hub: [number, number, number, number] | null = null;
+  /** Everything added inside `f` is part of a wheel around (x, y, z). */
+  turn(x: number, y: number, z: number, front: boolean, f: () => void): this { this.hub = [x, y, z, front ? 1 : 0]; f(); this.hub = null; return this; }
+  /** Bookkeeping for the corner that was just written. */
+  private mark(): void { const i = this.p.length - 3, x = this.p[i], y = this.p[i + 1], z = this.p[i + 2]; if (this.ao) { const k = this.ao(x, y, z, this.n[i + 1]); this.c[i] *= k; this.c[i + 1] *= k; this.c[i + 2] *= k; } if (this.bone) this.sk.push(...this.bone(x, y, z)); if (this.hub) { while (this.wh.length < i / 3 * 4) this.wh.push(0, 0, 0, -1); this.wh.push(...this.hub); } }
   private m: THREE.Matrix4 | null = null; private nm = new THREE.Matrix3(); private v = new THREE.Vector3();
   /** Everything added inside `f` is placed at x,y,z and turned by a (0 = facing +x). */
   at(x: number, y: number, z: number, a: number, f: () => void, s = 1): this {
@@ -23,13 +34,13 @@ export class Bag {
     const nx = n.x, ny = n.y, nz = n.z; C.copy(tint(col));
     [a, b, c].forEach((q, i) => {
       const t = this.v.set(q[0], q[1], q[2]); if (this.m) t.applyMatrix4(this.m);
-      this.p.push(t.x, t.y, t.z); this.n.push(nx, ny, nz); this.c.push(C.r, C.g, C.b); this.u.push(uv?.[i][0] ?? 0, uv?.[i][1] ?? 0);
+      this.p.push(t.x, t.y, t.z); this.n.push(nx, ny, nz); this.c.push(C.r, C.g, C.b); this.u.push(uv?.[i][0] ?? 0, uv?.[i][1] ?? 0); this.mark();
     });
   }
   /** One corner with its own normal. */
   private vert(q: number[], n: number[], col: string, uv?: number[]): void {
     const t = this.v.set(q[0], q[1], q[2]); if (this.m) t.applyMatrix4(this.m); this.p.push(t.x, t.y, t.z);
-    t.set(n[0], n[1], n[2]); if (this.m) t.applyMatrix3(this.nm); t.normalize(); this.n.push(t.x, t.y, t.z); C.copy(tint(col)); this.c.push(C.r, C.g, C.b); this.u.push(uv?.[0] ?? 0, uv?.[1] ?? 0);
+    t.set(n[0], n[1], n[2]); if (this.m) t.applyMatrix3(this.nm); t.normalize(); this.n.push(t.x, t.y, t.z); C.copy(tint(col)); this.c.push(C.r, C.g, C.b); this.u.push(uv?.[0] ?? 0, uv?.[1] ?? 0); this.mark();
   }
   /** A smooth skin over rings of points. Corners sharper than `crease` stay sharp. Closed around; open at both ends unless capped. */
   skin(R: number[][][], col: string | ((k: number, i: number) => string), crease = 0.55, caps = true): this {
@@ -42,9 +53,11 @@ export class Bag {
     if (caps) for (const [k, s] of [[0, -1], [K, 1]]) { const r = R[k], o = R[k === 0 ? 1 : K - 1], m = mid[k], q = mid[k === 0 ? 1 : K - 1]; if (Math.hypot(r[0][0] - m[0], r[0][1] - m[1], r[0][2] - m[2]) < 0.004) continue; void o; const d = [m[0] - q[0], m[1] - q[1], m[2] - q[2]], c = typeof col === 'string' ? col : col(Math.min(k, K - 1), 0), rev = (s > 0) !== flip; for (let i = 0; i < N; i++) { const a = r[i], b = r[(i + 1) % N]; this.vert(m, d, c); if (rev) { this.vert(a, d, c); this.vert(b, d, c); } else { this.vert(b, d, c); this.vert(a, d, c); } } }
     return this;
   }
+  /** A limb: rings stacked along y. Every ring is [y, radius forward, radius sideways, x, z]. */
+  limb(S: number[][], col: string | ((k: number, i: number) => string), n = 12, crease = 0.2): this { n = Math.max(6, Math.round(n * Bag.fine)); return this.skin(S.map(([y, a, b, x = 0, z = 0]) => Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2; return [x + Math.cos(t) * a, y, z + Math.sin(t) * b]; })), col, crease); }
   /** An egg shape. `part` 0..1 keeps only the top part (1 = all). */
   ball(x: number, y: number, z: number, rx: number, ry: number, rz: number, col: string | ((k: number, i: number) => string), n = 10, part = 1): this {
-    const R: number[][][] = [], K = Math.max(3, Math.round(n * 0.6)); for (let k = 0; k <= K; k++) { const p = Math.PI * (1 - part * (1 - k / K)) , e = k === K ? Math.PI : p, r = Math.max(0.001, Math.sin(e)), h = -Math.cos(e); R.push(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [x + Math.cos(a) * r * rx, y + h * ry, z + Math.sin(a) * r * rz]; })); }
+    n = Math.max(5, Math.round(n * Bag.fine));     const R: number[][][] = [], K = Math.max(3, Math.round(n * 0.6)); for (let k = 0; k <= K; k++) { const p = Math.PI * (1 - part * (1 - k / K)) , e = k === K ? Math.PI : p, r = Math.max(0.001, Math.sin(e)), h = -Math.cos(e); R.push(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [x + Math.cos(a) * r * rx, y + h * ry, z + Math.sin(a) * r * rz]; })); }
     return this.skin(R, col, -0.2, false);
   }
   /** A round bar between two points. */
@@ -59,7 +72,7 @@ export class Bag {
   }
   /** Ring around the y axis (tyres lie down with `at`). */
   hoop(x: number, y: number, z: number, R: number, r: number, col: string, n = 16, axis: 'y' | 'z' = 'y'): this {
-    const P: number[][][] = []; for (let k = 0; k < 6; k++) { const b = k / 6 * Math.PI * 2; P.push(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, q = R + Math.cos(b) * r, h = Math.sin(b) * r; return axis === 'y' ? [x + Math.cos(a) * q, y + h, z + Math.sin(a) * q] : [x + Math.cos(a) * q, y + Math.sin(a) * q, z + h]; })); }
+    n = Math.max(7, Math.round(n * Bag.fine));     const P: number[][][] = []; for (let k = 0; k < 6; k++) { const b = k / 6 * Math.PI * 2; P.push(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, q = R + Math.cos(b) * r, h = Math.sin(b) * r; return axis === 'y' ? [x + Math.cos(a) * q, y + h, z + Math.sin(a) * q] : [x + Math.cos(a) * q, y + Math.sin(a) * q, z + h]; })); }
     for (let k = 0; k < 6; k++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, A = P[k][i], B = P[k][j], c = P[(k + 1) % 6][j], D = P[(k + 1) % 6][i], b = (k + 0.5) / 6 * Math.PI * 2, a = (i + 0.5) / n * Math.PI * 2, nn = axis === 'y' ? [Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)] : [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)]; const V = axis === 'y' ? [A, c, B, A, D, c] : [A, B, c, A, c, D]; for (const q of V) this.vert(q, nn, col); }
     return this;
   }
@@ -86,7 +99,10 @@ export class Bag {
   geo(pickTri?: number[]): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), n = pickTri ? pickTri.length * 3 : this.p.length / 3, P = new Float32Array(n * 3), M8 = new Int8Array(n * 4), C8 = new Uint16Array(n * 4), U = new Float32Array(n * 2);
     for (let q = 0; q < n; q++) { const i = pickTri ? pickTri[Math.floor(q / 3)] * 3 + q % 3 : q; for (let k = 0; k < 3; k++) { P[q * 3 + k] = this.p[i * 3 + k]; M8[q * 4 + k] = Math.round(this.n[i * 3 + k] * 127); C8[q * 4 + k] = Math.round(Math.min(1, this.c[i * 3 + k]) * 65535); } C8[q * 4 + 3] = 65535; U[q * 2] = this.u[i * 2]; U[q * 2 + 1] = this.u[i * 2 + 1]; }
-    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(M8, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(C8, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.computeBoundingSphere(); return g;
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(M8, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(C8, 4, true)); if (U.some((q) => q !== 0)) g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    if (this.sk.length) { const I = new Uint8Array(n * 4), O = new Uint8Array(n * 4); for (let q = 0; q < n; q++) { I[q * 4] = this.sk[q * 3]; I[q * 4 + 1] = this.sk[q * 3 + 1]; O[q * 4 + 1] = Math.round(this.sk[q * 3 + 2] * 255); O[q * 4] = 255 - O[q * 4 + 1]; } g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(O, 4, true)); }
+    if (this.wh.length) { while (this.wh.length < n * 4) this.wh.push(0, 0, 0, -1); g.setAttribute('whl', new THREE.BufferAttribute(new Float32Array(this.wh), 4)); }
+    g.computeBoundingSphere(); return g;
   }
   /** Cuts the bag into square pieces of `size` metres, so the camera only draws what it sees. */
   pieces(size: number): THREE.BufferGeometry[] {
@@ -99,15 +115,4 @@ export function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 export const glowTex = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.45)'); r.addColorStop(0.65, 'rgba(255,255,255,.1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
-/** Where the player is, so tall things between the camera and the player become see-through. */
-export const eye = { value: new THREE.Vector3() };
-export function seeThrough<Mt extends THREE.Material>(m: Mt): Mt {
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uEye = eye;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n\n#ifdef USE_INSTANCING\nvW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvW=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform vec3 uEye;').replace('void main() {', `void main() {
-      vec3 dd=uEye-cameraPosition; float tt=clamp(dot(vW-cameraPosition,dd)/dot(dd,dd),0.,1.);
-      if(vW.y>1.5&&tt<.985&&length(vW-(cameraPosition+dd*tt))<5.5&&mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<1.5&&mod(floor(gl_FragCoord.x),2.)+mod(floor(gl_FragCoord.y),2.)>.5) discard;`);
-  };
-  return m;
-}
+export { eye, seeThrough } from './mat';

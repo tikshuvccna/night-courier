@@ -10,9 +10,11 @@ import { input } from '../core/input';
 import { lessonDone, payOnce, save, store, up } from '../core/save';
 import { clamp, dist, lerp, pick, turnTo, type V2 } from '../core/util';
 import { bridgeOf, crystals, districtAt, DISTRICTS, edges, fleet, isSolid, K, landOf, nearestNode, node, nodes, other, parks, place, rampAt, route, secrets, solid, spots, T, tileAt, tunnel, W, type Edge } from '../world/layout';
-import { buildCity, type City } from '../world/city';
+import type { City } from '../world/city';
 import { eye } from '../world/mesh';
+import { clock, rainy } from '../world/mat';
 import { nightEnv } from '../world/sky';
+import { CARGEO, carModel, castOf, drone, PASSERS, prepareCar, riderOf, robot } from '../world/models';
 import { CAST, dropLabel, hero, label, PAINTS, ARM_COL, dizzyPose, person, plane, hold, repaint, walkPose, type DroneKind, type Person } from '../world/models';
 import { bump, Car, openLand, wallHit, type Body } from './car';
 import { beacon, Boss, dropBeacon, Foe, LETTERS, type Beacon } from './foes';
@@ -51,26 +53,62 @@ export class Game {
   closed = new Map<number, THREE.Object3D>(); path: number[] | null = null; navT = 0; target: V2 | null = null; marker: THREE.Mesh; arrow: THREE.Mesh; markTag: THREE.Sprite | null = null;
   arms = new Arms(this); cursor: V2 = { x: 0, z: 0 }; streetT = 0; private aimed = 0; private grade: ShaderPass | null = null; private trunks = new Map<number, { x: number; z: number; r: number }[]>(); private rampT = 0; private lens = save.opt.zoom; private ray = new THREE.Raycaster(); private late: { t: number; f: () => void }[] = []; nest: Foe | null = null; private calmNest = new Map<V2, number>();
   still: Person[] = []; running = false; busy = false; active = ''; job = false; title = ''; timer = -1; time = 0; wet = true; hold = -1; pack: THREE.Mesh | null = null; private waits: { f: () => boolean; ok: () => void; no: (e: Error) => void }[] = []; private kill: Error | null = null;
-  private acc = 0; private h = 46; private look = { x: 0, z: 0 }; private gems = new Map<string, THREE.Mesh>(); private slow = 0; private fps = 60; quality = 2; private dist = 0; private warned = false; private spawnT = 0; private parked = new Map<number, Car>(); private sirenT = 0;
+  private acc = 0; private h = 46; private look = { x: 0, z: 0 }; private gems = new Map<string, THREE.Mesh>(); private fps = 60; quality = 2; private dist = 0; private warned = false; private spawnT = 0; private parked = new Map<number, Car>(); private sirenT = 0;
 
-  constructor(canvas: HTMLCanvasElement, public ui: GameUI) {
+  constructor(canvas: HTMLCanvasElement, public ui: GameUI, city: City) {
     this.ren = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.ren.shadowMap.type = THREE.PCFShadowMap; this.ren.toneMapping = THREE.ACESFilmicToneMapping; this.ren.toneMappingExposure = 1.25;
-    this.scene.background = new THREE.Color('#0b1030'); this.scene.fog = new THREE.Fog('#0b1030', 95, 230); this.scene.environment = nightEnv(this.ren); this.scene.environmentIntensity = 0.5; this.city = buildCity(); this.scene.add(this.city.group, this.sun, this.sun.target, this.hemi); this.fx = new Fx(this.scene); this.loose = new Loose(this, this.city.loose); for (const t of this.city.trunks) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (Math.floor(t.z / T) + a) * W + Math.floor(t.x / T) + b; let l = this.trunks.get(k); if (!l) this.trunks.set(k, l = []); l.push(t); }
+    this.scene.background = new THREE.Color('#0b1030'); this.scene.fog = new THREE.Fog('#0b1030', 95, 230); this.scene.environment = nightEnv(this.ren); this.scene.environmentIntensity = 0.5; this.city = city; this.scene.add(this.city.group, this.sun, this.sun.target, this.hemi); this.fx = new Fx(this.scene); this.loose = new Loose(this, this.city.loose); for (const t of this.city.trunks) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (Math.floor(t.z / T) + a) * W + Math.floor(t.x / T) + b; let l = this.trunks.get(k); if (!l) this.trunks.set(k, l = []); l.push(t); }
     this.sun.shadow.mapSize.set(2048, 2048); const s = this.sun.shadow.camera; s.left = s.bottom = -62; s.right = s.top = 62; s.near = 10; s.far = 190; this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.25;
     this.body = hero(save.look); this.scene.add(this.body);
     this.marker = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 9, 32, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd23d', transparent: true, opacity: 0.3, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); this.marker.visible = false; this.scene.add(this.marker);
     const sh = new THREE.Shape(); sh.moveTo(1.6, 0); sh.lineTo(-0.7, 1.1); sh.lineTo(-0.2, 0); sh.lineTo(-0.7, -1.1); this.arrow = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23d', depthTest: false, transparent: true })); this.arrow.renderOrder = 9; this.scene.add(this.arrow);
     const gem = new THREE.OctahedronGeometry(1), gm = new THREE.MeshBasicMaterial({ color: '#8dffea' }); for (const c of crystals) if (!save.found.includes(c.id)) { const m = new THREE.Mesh(gem, gm); m.position.set(c.x, 1.6, c.z); this.scene.add(m); this.gems.set(c.id, m); }
-    for (const d of DISTRICTS) { const g = place['garage' + d.id], h = place['hub' + d.id]; for (const [x, z, n] of [[h.x + 6, h.z - 3, ['yona', 'shiraz', 'amit', 'levia', 'rami'][d.id - 1]], [g.x - 13, g.z - 3, 'smith']] as const) { const m = person(CAST[n]); m.position.set(x, 0.12, z); m.rotation.y = -Math.PI / 2; this.scene.add(m); this.still.push(m); } const l = label('מוסך', '#b05a10', 0.8); l.position.set(g.x, 9, g.z - 10); this.scene.add(l); const t = label('מרכז הניתוב', '#123f8c', 1.05); t.position.set(h.x, 9.5, h.z - 10); this.scene.add(t); }
+    for (const d of DISTRICTS) { const g = place['garage' + d.id], h = place['hub' + d.id]; for (const [x, z, n] of [[h.x + 6, h.z - 3, ['yona', 'shiraz', 'amit', 'levia', 'rami'][d.id - 1]], [g.x - 13, g.z - 3, 'smith']] as const) { const m = person(CAST[n], 1.15, true); m.position.set(x, 0.12, z); m.rotation.y = -Math.PI / 2; this.scene.add(m); this.still.push(m); } const l = label('מוסך', '#b05a10', 0.8); l.position.set(g.x, 9, g.z - 10); this.scene.add(l); const t = label('מרכז הניתוב', '#123f8c', 1.05); t.position.set(h.x, 9.5, h.z - 10); this.scene.add(t); }
     for (const k in place) if (k.startsWith('phone')) { const p = place[k], b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3, 1.5), new THREE.MeshStandardMaterial({ color: '#0f7a5a', emissive: '#0f7a5a', emissiveIntensity: 0.5 })); b.position.set(p.x, 1.5, p.z); b.castShadow = true; const t = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.3, 1.7), new THREE.MeshBasicMaterial({ color: '#a8ffd8' })); t.position.y = 1.6; b.add(t); this.scene.add(b); }
     for (let o = 2; o <= 6; o++) if (!this.bridgeOpen(o)) this.shut(bridgeOf(o));
-    this.setQuality(); addEventListener('resize', () => this.resize()); this.resize(); this.home();
+    this.quality = save.opt.auto ?? (input.touch ? 1 : 2); this.setQuality(); canvas.addEventListener('webglcontextrestored', () => { store(); location.reload(); }); addEventListener('resize', () => this.resize()); this.resize(); this.home();
   }
   bridgeOpen(o: number): boolean { return o === 6 ? save.ended : save.bosses.includes(String(o - 1)); }
   setQuality(): void {
-    const q = save.opt.quality === 3 ? (input.touch ? 1 : this.quality) : save.opt.quality; this.quality = q; this.ren.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][q])); this.ren.shadowMap.enabled = q > 0; this.sun.castShadow = q > 0; this.city.deco.forEach((m) => (m.visible = q > 0)); this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && 'needsUpdate' in m) m.needsUpdate = true; });
+    const q = save.opt.quality === 3 ? this.quality : save.opt.quality; this.quality = q; this.ren.shadowMap.autoUpdate = true; this.ren.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][q]) * this.res); this.ren.toneMapping = q > 1 ? THREE.ACESFilmicToneMapping : THREE.CustomToneMapping; this.loose.cone.visible = q > 0; this.ren.shadowMap.enabled = q > 0; this.sun.castShadow = q > 0; this.city.deco.forEach((m) => (m.visible = q > 0)); this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && 'needsUpdate' in m) m.needsUpdate = true; });
     this.comp?.dispose(); this.comp = null; if (q > 1) { this.comp = new EffectComposer(this.ren, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 })); this.comp.addPass(new RenderPass(this.scene, this.cam)); this.comp.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0.82)); this.comp.addPass(new OutputPass()); this.grade = new ShaderPass(GRADE); this.comp.addPass(this.grade); } this.fx.lamps.forEach((l) => (l.visible = q > 0)); this.resize();
   }
+  /** How sharp the picture is right now, 0.6..1. Falls first when the device cannot keep up. */
+  private res = 1; private pace: number[] = []; private late2 = 0; private pending: THREE.Mesh[] = []; private pendT = 0;
+  private sharp(): void { this.ren.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][this.quality]) * this.res); this.resize(); }
+  /** Watches the real frame time. First a slightly softer picture, and only then fewer effects. Remembered for next time. */
+  private keepPace(dt: number): void {
+    if (save.opt.quality !== 3 || document.hidden || dt >= 0.1) return; this.pace.push(dt); if (this.pace.length < 45) return; const l = this.pace.sort((a, b) => a - b), t = l[22] * 0.5 + l[34] * 0.5; this.pace = [];
+    if (t < 1 / 46) { this.late2 = 0; return; } if (++this.late2 < 2) return; this.late2 = 0;
+    if (this.res > 0.66) { this.res *= 0.84; this.sharp(); } else if (t > 1 / 34 && this.quality > 0) { this.quality--; save.opt.auto = this.quality as 0; this.res = 0.84; this.ease(); store(); }
+  }
+  /** One level down in the middle of play. Only things that need no new shaders change here (building them freezes a weak device); the rest changes on the next loading. */
+  private ease(): void { const q = this.quality; if (this.comp) this.comp.passes[1].enabled = false; if (!q) { this.loose.cone.visible = false; this.city.deco.forEach((m) => (m.visible = false)); this.ren.shadowMap.autoUpdate = false; } this.sharp(); }
+  /** Before the first picture: every model, shader and nearby street is prepared, and the graphics level is measured. */
+  async warm(rest: (part: number) => Promise<void>): Promise<void> {
+    const kinds = [...CARGEO], n = kinds.length + PASSERS + 5; let k = 0; const step = async () => { k++; if (k % 3 === 0) await rest(k / n * 0.7); };
+    for (const c of kinds) { prepareCar(c); await step(); } for (let i = 0; i < PASSERS; i++) { person(castOf(i)); await step(); } for (let i = 0; i < 5; i++) { person(riderOf(i), 1.05); await step(); }
+    const stage = new THREE.Group(), put = (o: THREE.Object3D, i: number) => { o.position.set(this.look.x + (i % 6) * 5 - 12, 0.2, this.look.z - 6 + Math.floor(i / 6) * 6); stage.add(o); }, bot = robot('cop'), d = drone('noise'), cars = kinds.map((c, i) => carModel(c, PAINTS[i % PAINTS.length]));
+    [...cars, ...Array.from({ length: PASSERS }, (_, i) => person(castOf(i))), ...[0, 1, 2, 3, 4].map((i) => person(riderOf(i), 1.05)), person({ ...castOf(0), umbrella: '#e8604c' }), bot, d, label('א'), dropModel('heart')].forEach(put); this.scene.add(stage); this.fx.burst(this.look.x, this.look.z, '#fff', 3); this.fx.smoke(this.look.x, this.look.z); this.fx.flame(this.look.x, this.look.z); this.fx.ring(this.look.x, this.look.z, '#fff', 3, 9); this.fx.beam(this.look.x, this.look.z, 0, 3, '#fff', 0.1);
+    const all: THREE.Object3D[] = []; this.pending = this.city.group.children.filter((o) => (o as THREE.Mesh).isMesh && !o.matrixAutoUpdate) as THREE.Mesh[]; const near = this.around(120); const far = new Set<THREE.Object3D>(this.pending.filter((o) => !near.includes(o))); this.scene.traverse((q) => { if (q.frustumCulled && !far.has(q)) { q.frustumCulled = false; all.push(q); } });
+    const px = new Uint8Array(4), gl = this.ren.getContext(), draw = () => { const t = performance.now(); this.paint(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+    await rest(0.72); this.view(0); draw(); this.pending = this.pending.filter((o) => !near.includes(o)); await rest(0.88); all.forEach((q) => (q.frustumCulled = true));
+    if (save.opt.quality === 3) for (;;) { draw(); const T = [0, 0, 0, 0, 0].map(draw).sort((a, b) => a - b)[2]; this.cost = T; if (T < 12 || !this.quality) break; this.quality--; save.opt.auto = this.quality as 0; this.setQuality(); await rest(0.92); draw(); }
+    stage.removeFromParent(); for (const c of cars) c.free(); await rest(1);
+  }
+  cost = 0;
+  private around(r: number): THREE.Mesh[] { return this.pending.filter((o) => { const c = o.geometry.boundingSphere!.center; return Math.hypot(c.x - this.look.x, c.z - this.look.z) < r; }); }
+  private airT = 0;
+  /** Steam over the vents, and fireflies above dry grass. */
+  private air(dt: number): void {
+    if ((this.airT -= dt) > 0 || !this.running) return; this.airT = 0.13; for (const v of this.city.vents) if (Math.abs(v.x - this.look.x) < 42 && Math.abs(v.z - this.look.z) < 34 && Math.random() < 0.5) this.fx.steam(v.x, v.z);
+    if (!this.wet) for (let i = 0; i < 3; i++) { const x = this.look.x + Math.random() * 60 - 30, z = this.look.z + Math.random() * 44 - 22; if (tileAt(x, z) === K.GRASS) this.fx.spark(x, z, Math.random() < 0.5 ? '#d8ff8a' : '#ffe27a'); }
+  }
+  /** One more street piece goes to the graphics card every frame, long before it comes into view. */
+  private drip: THREE.Mesh[] = []; private last: THREE.Mesh | null = null;
+  private stream(dt: number): void { if (this.last) { this.last.frustumCulled = true; this.last = null; } if (!this.pending.length) return; if ((this.pendT -= dt) < 0) { this.pendT = 1; this.drip = this.around(this.car ? 210 : 150).filter((o) => o.visible); } const o = this.drip.pop(); if (!o) return; o.frustumCulled = false; this.last = o; this.pending.splice(this.pending.indexOf(o), 1); }
+  private odd = false;
+  private paint(): void { const m = this.ren.shadowMap; if (!m.autoUpdate) m.needsUpdate = (this.odd = !this.odd); if (this.comp) this.comp.render(); else this.ren.render(this.scene, this.cam); }
   resize(): void { const w = innerWidth, h = innerHeight; this.ren.setSize(w, h, false); this.comp?.setPixelRatio(this.ren.getPixelRatio()); this.comp?.setSize(w, h); this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 46; this.cam.updateProjectionMatrix(); }
 
   // ---------- roads that open and close ----------
@@ -91,7 +129,7 @@ export class Game {
   /** Does something a moment later, in game time. */
   after(t: number, f: () => void): void { this.late.push({ t, f }); }
   add(kind: string, color: string, x: number, z: number, a: number): Car { const c = new Car(kind, color, x, z, a); if (kind === save.car || c.role === 'player') c.hp *= 1 + up('armor') * 0.35; this.cars.push(c); this.scene.add(c.model); return c; }
-  scrap(c: Car): void { c.model.removeFromParent(); this.cars = this.cars.filter((q) => q !== c); for (const [k, v] of this.parked) if (v === c) this.parked.delete(k); }
+  scrap(c: Car): void { c.model.removeFromParent(); c.model.free(); this.cars = this.cars.filter((q) => q !== c); for (const [k, v] of this.parked) if (v === c) this.parked.delete(k); }
   enter(c: Car): void { this.car = c; this.out = 0; c.role = 'player'; for (const [k, v] of this.parked) if (v === c) this.parked.delete(k); this.body.visible = false; sfx.door(); this.sync(); const tip = TIPS[c.kind] ?? TIPS[c.spec.mode ?? '']; if (tip && !this.told.has(tip) && this.running) { this.told.add(tip); this.ui.toast(input.touch ? tip[1] : tip[0], 'good'); } }
   private told = new Set<[string, string]>();
   /** Trees do not move. */
@@ -212,8 +250,8 @@ export class Game {
 
   // ---------- frame ----------
   frame(dt: number): void {
-    if (this.running && !this.busy) { this.acc = Math.min(this.acc + dt, 0.1); while (this.acc >= STEP) { this.acc -= STEP; this.tick(STEP); if (this.busy) break; } this.sync(); } else { engine(false, 0, 0); this.checkWaits(); }
-    this.time += dt; this.view(dt); this.fps = lerp(this.fps, 1 / Math.max(dt, 0.001), 0.03); if (save.opt.quality === 3 && this.running && this.fps < 27 && this.quality > 0) { this.slow += dt; if (this.slow > 5) { this.slow = 0; this.quality--; this.setQuality(); this.fps = 50; } } else this.slow = 0;
+    if (this.running && !this.busy) { this.acc += Math.min(dt, 0.07); if (this.acc > 0.003) { /* the steps always end exactly at this picture, so nothing jitters on fast screens */ const n = Math.max(1, Math.ceil(this.acc / STEP - 0.15)), d = this.acc / n; this.acc = 0; for (let i = 0; i < n && !this.busy; i++) this.tick(d); } this.sync(); } else { engine(false, 0, 0); this.checkWaits(); }
+    this.time += dt; this.view(dt); this.fps = lerp(this.fps, 1 / Math.max(dt, 0.001), 0.03); this.keepPace(dt);
   }
   private control(): { gas: number; steer: number; hand: boolean } {
     const s = input.stick, c = this.car!; if (s.on || save.opt.point) {
@@ -278,7 +316,7 @@ export class Game {
     spots.forEach((s, i) => { if (this.parked.has(i)) return; const r = dist(s, me); if (r > 60 && r < 140 && this.free(s.x, s.z, 5)) { const c = this.add((['sport', 'pickup', 'cruiser', 'bike', 'taxi', 'scooter', 'ambulance', 'dirt', 'jeep', 'compact', 'fire'] as const)[i % 11], PAINTS[i % 8], s.x, s.z, s.a); this.parked.set(i, c); } });
     const wild = this.foes.filter((f) => f.wild).length; if (!this.active && wild < 3 && save.mission > 1 && Math.random() < 0.05) { const q = pick(nodes.filter((o) => dist(o, me) > 60 && dist(o, me) < 120)); if (q) this.spawnFoe(pick(['noise', 'spit', 'loop', 'flap', 'tank'].slice(0, q.d + 1) as DroneKind[]), q.x, q.z, true); } for (const f of this.foes) if (f.wild && dist(f, me) > 170) f.die(true);
     this.street(); this.nests();
-    this.folk.fill([12, 20, 30][this.quality]);
+    this.folk.fill([14, 26, 38][this.quality]);
   }
   /** Power-ups wait at the roadside: a few around the player at any time. */
   private street(): void {
@@ -334,15 +372,15 @@ export class Game {
   private touchdown(c: Car): void { const hit = c.landed, far = c.jumped; c.landed = 0; if (hit < 2) return; sfx.land(clamp(hit / 14, 0, 1)); this.fx.shake += Math.min(0.5, hit * 0.035); for (const s of [-1, 1]) this.fx.burst(c.x - Math.sin(c.a) * s, c.z + Math.cos(c.a) * s, '#cfd8f5', 5, 7, 0.3); if (far < 9 || this.time < this.rampT) return; this.rampT = this.time + 6; const best = far > save.jump, pay = Math.round(far / 2) + (best ? 10 : 0); save.jump = Math.max(save.jump, Math.round(far * 10) / 10); save.coins += pay; store(); this.turbo = Math.min(100, this.turbo + 35); this.ui.toast(`קפיצה של ${Math.round(far)} מטר! +${pay}${best ? ' · שיא חדש' : ''}`, 'good'); sfx.card(); }
   private sync(): void { this.loose.sync(); for (const c of this.cars) c.sync(); const m = this.me; if (!this.car) { this.body.position.set(m.x, rampAt(m.x, m.z) || floor(m.x, m.z), m.z); this.body.rotation.y = -m.a; } }
   private view(dt: number): void {
-    const m = this.me, v = Math.hypot(m.vx, m.vz), D = districtAt(m.x, m.z); this.city.sea.uniforms.t.value += dt; this.city.beacons.forEach((b, i) => ((b.material as THREE.MeshBasicMaterial).opacity = 0.12 + Math.sin(this.time * 1.5 + i) * 0.04));
+    const m = this.me, v = Math.hypot(m.vx, m.vz), D = districtAt(m.x, m.z); this.city.sea.uniforms.t.value += dt; clock.value += dt; rainy.value += ((this.wet ? 1 : 0) - rainy.value) * Math.min(1, dt * 0.4); this.city.beacons.forEach((b, i) => ((b.material as THREE.MeshBasicMaterial).opacity = 0.12 + Math.sin(this.time * 1.5 + i) * 0.04));
     if (this.running && !this.busy) { const o = save.opt; let z = o.zoom + input.zoom; if (input.held('zin')) z -= dt * 0.7; if (input.held('zout')) z += dt * 0.7; if (input.hit('view')) { const i = z < 0.2 ? 1 : z < 0.75 ? 2 : 0; z = VIEWS[i]; this.ui.toast('מבט ' + ['קרוב', 'רגיל', 'מלמעלה'][i]); } o.zoom = clamp(z, 0, 1); } input.zoom = 0; this.lens += ((this.running ? save.opt.zoom : 0.42) - this.lens) * Math.min(1, dt * 6);
-    const Z = this.lens, q0 = Z < VIEWS[1] ? 0 : 1, qk = clamp((Z - VIEWS[q0]) / (VIEWS[q0 + 1] - VIEWS[q0]), 0, 1), side = this.car ? 1 : 0, tilt = lerp(LEAN[q0], LEAN[q0 + 1], qk); let want = lerp(HIGH[q0][side], HIGH[q0 + 1][side], qk) + v * lerp(0.28, 0.46, Z); if (this.boss) want = Math.max(want, 54); if (!this.running) want = 62; this.h += (want - this.h) * Math.min(1, dt * (Math.abs(want - this.h) > 14 ? 3.4 : 1.8)); if (!this.running) { const q = place['hub' + (1 + Math.floor(this.time / 14) % 5)]; this.look.x += (q.x + Math.cos(this.time * 0.12) * 30 - this.look.x) * dt * 0.5; this.look.z += (q.z + Math.sin(this.time * 0.12) * 24 - this.look.z) * dt * 0.5; if (Math.hypot(q.x - this.look.x, q.z - this.look.z) > 160) { this.look.x = q.x; this.look.z = q.z; } } else { const k = Math.min(1, dt * 4.5); this.look.x += (m.x + m.vx * 0.42 - this.look.x) * k; this.look.z += (m.z + m.vz * 0.36 - this.look.z) * k; }
+    const Z = this.lens, q0 = Z < VIEWS[1] ? 0 : 1, qk = clamp((Z - VIEWS[q0]) / (VIEWS[q0 + 1] - VIEWS[q0]), 0, 1), side = this.car ? 1 : 0, tilt = lerp(LEAN[q0], LEAN[q0 + 1], qk); let want = lerp(HIGH[q0][side], HIGH[q0 + 1][side], qk) + v * lerp(0.28, 0.46, Z); if (this.boss) want = Math.max(want, 54); if (!this.running) want = 62; this.h += (want - this.h) * Math.min(1, dt * (Math.abs(want - this.h) > 14 ? 3.4 : 1.8)); if (!this.running) { const q = place['hub' + (1 + Math.floor(this.time / 14) % 5)]; this.look.x += (q.x + Math.cos(this.time * 0.12) * 30 - this.look.x) * dt * 0.5; this.look.z += (q.z + Math.sin(this.time * 0.12) * 24 - this.look.z) * dt * 0.5; if (Math.hypot(q.x - this.look.x, q.z - this.look.z) > 160) { this.look.x = q.x; this.look.z = q.z; } } else { /* the exact answer for a moving target: the car stays put on the screen even when frames are uneven */ const K = 4.5, e = Math.exp(-K * dt), go = (l: number, p: number, w: number, a: number) => { const t = p + w * a; return t - w / K + (l - (t - w * dt) + w / K) * e; }; this.look.x = go(this.look.x, m.x, m.vx, 0.42); this.look.z = go(this.look.z, m.z, m.vz, 0.36); }
     this.sky += ((this.car?.spec.mode === 'air' ? this.car.y : 0) - this.sky) * Math.min(1, dt * 5); const s = save.opt.shake ? Math.min(1, this.fx.shake) * 1.2 : 0, sx = (Math.random() - 0.5) * s, sz = (Math.random() - 0.5) * s; this.cam.position.set(this.look.x + sx, this.h + this.sky, this.look.z + this.h * tilt + sz); this.cam.lookAt(this.look.x + sx, this.sky, this.look.z - 1 + sz); eye.value.set(this.running ? m.x : 1e5, 1, m.z); this.aimAt(); const on = Math.floor(this.time * 1.6) % 2 === 0; this.city.blink.forEach((b) => (b.visible = on)); this.still.forEach((p, i) => { if (dist({ x: p.position.x, z: p.position.z }, m) < 70) { const z = this.daze.get(p) ?? 0; if (z > 0) { this.daze.set(p, z - dt); dizzyPose(p, this.time, false); this.fx.stars.push([p.position.x, 2.35, p.position.z, this.time]); } else walkPose(p, 0, 0, 0, this.time * 1.8 + i); } });
     this.sun.target.position.set(this.look.x, 0, this.look.z); this.sun.position.set(this.look.x - 34, 88, this.look.z + 22); const tint = new THREE.Color(D.tint); this.hemi.color.set('#929dd4').lerp(tint, 0.2); this.wet = Math.sin(this.time * 0.021 + 1) > -0.1;
     if (this.marker.visible) { this.marker.rotation.y += dt; const mt = this.marker.material as THREE.MeshBasicMaterial; mt.opacity = 0.24 + Math.sin(this.time * 5) * 0.08; }
     // the arrow: straight to the goal, or along the live route once OSPF is learned
     this.quests(dt); const T0 = this.target, show = !!T0 && this.running && dist(T0, m) > 13; this.arrow.visible = show; if (show) { let q: V2 = T0; if (this.path && this.path.length > 1) { q = nodes[this.path[0]]; if (dist(q, m) < 13) q = nodes[this.path[1]]; } else if (this.path && this.path.length === 1 && dist(nodes[this.path[0]], m) > 14 && dist(nodes[this.path[0]], T0) < dist(m, T0)) q = nodes[this.path[0]]; const a = Math.atan2(q.z - m.z, q.x - m.x), r = this.car ? 5.6 : 3; this.arrow.position.set(m.x + Math.cos(a) * r, 2.4, m.z + Math.sin(a) * r); this.arrow.rotation.y = -a; (this.arrow.material as THREE.MeshBasicMaterial).color.set(this.path ? '#5fe0ff' : '#ffd23d'); }
-    this.drawPath(); this.aura(dt); this.fx.step(this.busy ? 0 : dt, this.look.x, this.look.z, this.wet && this.quality > 0, this.cam.quaternion); this.dist = v; if (this.grade) { const u = this.grade.uniforms.slow; u.value += ((this.arms.slow > 0 ? 1 : 0) - u.value) * Math.min(1, dt * 6); } if (this.comp) this.comp.render(); else this.ren.render(this.scene, this.cam);
+    this.drawPath(); this.aura(dt); this.fx.step(this.busy ? 0 : dt, this.look.x, this.look.z, this.wet && this.quality > 0, this.cam.quaternion); this.dist = v; if (this.grade) { const u = this.grade.uniforms.slow; u.value += ((this.arms.slow > 0 ? 1 : 0) - u.value) * Math.min(1, dt * 6); } this.stream(dt); this.air(this.busy ? 0 : dt); this.paint();
   }
   private line: THREE.Mesh[] = []; way: V2[] = [];
   /** The route as straight pieces that stay on the road: corners are added where two points are not in line. */

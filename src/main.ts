@@ -5,6 +5,7 @@ import { wake } from './core/audio';
 import { bindMouse, bindTouch, input } from './core/input';
 import { lesson, save, store } from './core/save';
 import { Game } from './game/game';
+import { buildCity } from './world/city';
 import { MISSIONS } from './game/story';
 import { UI } from './ui/ui';
 
@@ -15,7 +16,9 @@ async function boot(): Promise<void> {
   // Test hooks: ?m=<mission>&cheat&play starts anywhere. They write to the current save, so use an isolated profile.
   const q = new URLSearchParams(location.search);
   if (q.has('m')) { save.mission = Number(q.get('m')); save.started = true; save.name ||= 'בודק'; save.bosses = MISSIONS.slice(0, save.mission).filter((m) => m.at.startsWith('arena')).map((m) => String(m.d)); if (q.has('cheat')) for (const m of MISSIONS.slice(0, save.mission)) for (const s of m.steps) if (s.t === 'lesson') Object.assign(lesson(s.id), { quiz: true, medal: 1 }); if (q.has('calm')) save.opt.calm = true; if (q.has('q')) save.opt.quality = Number(q.get('q')) as 0; store(); }
-  const t0 = performance.now(), g = new Game(document.getElementById('view') as HTMLCanvasElement, ui); Object.assign(window, { __boot: performance.now() - t0 }); ui.g = g; bindTouch(); bindMouse(document.getElementById('view')!);
+  const t0 = performance.now(), bar = document.querySelector<HTMLElement>('#wait i')!, note = document.querySelector<HTMLElement>('#wait span')!;
+  const show = (from: number, to: number) => (part: number) => { bar.style.width = Math.round((from + (to - from) * part) * 100) + '%'; return new Promise<void>((ok) => { const c = new MessageChannel(); c.port1.onmessage = () => ok(); requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(ok, 120); }); };
+  const city = await buildCity(show(0.04, 0.62)); note.textContent = 'מדליקים את האורות...'; const g = new Game(document.getElementById('view') as HTMLCanvasElement, ui, city); await g.warm(show(0.66, 1)); Object.assign(window, { __boot: performance.now() - t0 }); ui.g = g; bindTouch(); bindMouse(document.getElementById('view')!);
   document.getElementById('bMenu')!.onclick = () => ui.pause();
   document.getElementById('wait')!.remove();
   if (q.has('play')) ui.start(); else ui.title();

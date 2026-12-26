@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { sfx } from '../core/audio';
 import { K, tileAt } from '../world/layout';
-import { glowTex, seeThrough, type Bag } from '../world/mesh';
+import { style } from '../world/mat';
+import { canvasTex, glowTex, seeThrough, type Bag } from '../world/mesh';
 import { barrelGeo, benchGeo, bikeGeo, binGeo, coneGeo, crateGeo, hydrantGeo, lampGeo, mailboxGeo, signalGeo, tyreGeo, vendingGeo } from '../world/props';
 import { wallHit } from './car';
 import type { Game } from './game';
@@ -19,11 +20,13 @@ const SPEC: Record<LooseKind, Spec> = {
 export interface Thing { p: Place; s: Spec; x: number; y: number; z: number; vx: number; vy: number; vz: number; q: THREE.Quaternion; w: THREE.Vector3; awake: boolean; moved: boolean; dark: boolean; still: number; hot: boolean; temp: number; gone: boolean }
 const CAP = 160, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(), C = new THREE.Color(), NIGHT = new THREE.Matrix4().makeScale(0, 0, 0), REACH = 98;
 export class Loose {
-  all: Thing[] = []; near: Thing[] = []; jets: { x: number; z: number; t: number; o: Thing }[] = []; private look = 0; private draw = new Map<LooseKind, [THREE.InstancedMesh, THREE.InstancedMesh | null]>(); private pool: THREE.InstancedMesh; private noise = 0;
+  all: Thing[] = []; near: Thing[] = []; jets: { x: number; z: number; t: number; o: Thing }[] = []; private look = 0; private draw = new Map<LooseKind, [THREE.InstancedMesh, THREE.InstancedMesh | null]>(); private pool: THREE.InstancedMesh; cone: THREE.InstancedMesh; private noise = 0;
   constructor(public g: Game, places: Place[]) {
-    const solid = seeThrough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.12 })), glow = seeThrough(new THREE.MeshBasicMaterial({ vertexColors: true }));
+    const solid = style(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15 }), { see: true, rim: 1, dirt: true }), glow = seeThrough(new THREE.MeshBasicMaterial({ vertexColors: true }));
     for (const k in SPEC) { const [a, b] = SPEC[k as LooseKind].geo(), mk = (bag: Bag, m: THREE.Material, cast: boolean) => { const i = new THREE.InstancedMesh(bag.geo(), m, CAP); i.frustumCulled = false; i.castShadow = cast; i.receiveShadow = cast; i.count = 0; i.setColorAt(0, C.set('#fff')); g.scene.add(i); return i; }; this.draw.set(k as LooseKind, [mk(a, solid, true), b ? mk(b, glow, false) : null]); }
     this.pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), CAP * 2); this.pool.frustumCulled = false; this.pool.renderOrder = 1; this.pool.setColorAt(0, C.set('#fff')); g.scene.add(this.pool);
+    // the visible beam under a street lamp
+    const beam = new THREE.CylinderGeometry(0.3, 2.5, 5.2, 18, 1, true).translate(0, 2.75, 0); this.cone = new THREE.InstancedMesh(beam, new THREE.MeshBasicMaterial({ map: canvasTex(4, 64, (g) => { const q = g.createLinearGradient(0, 0, 0, 64); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(0.35, 'rgba(255,255,255,.34)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 64); }), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), CAP); this.cone.frustumCulled = false; this.cone.renderOrder = 4; this.cone.setColorAt(0, C.set('#fff')); g.scene.add(this.cone);
     for (const p of places) this.all.push(this.make(p));
   }
   private make(p: Place): Thing { const s = SPEC[p.k]; const o: Thing = { p, s, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, q: new THREE.Quaternion(), w: new THREE.Vector3(), awake: false, moved: false, dark: false, still: 0, hot: false, temp: 0, gone: false }; this.home(o); return o; }
@@ -68,11 +71,12 @@ export class Loose {
   }
   /** Puts the visible things on screen. */
   sync(): void {
-    const n = new Map<LooseKind, number>(); let p = 0; for (const o of this.near) {
+    const n = new Map<LooseKind, number>(); let p = 0, e = 0; for (const o of this.near) {
       const k = o.p.k, [a, b] = this.draw.get(k)!, i = n.get(k) ?? 0; if (o.gone || i >= CAP) continue; n.set(k, i + 1); const s = o.p.s ?? 1; M.compose(V.set(o.x, o.y, o.z), o.q, S1.set(s, s, s)); a.setMatrixAt(i, M); a.setColorAt(i, C.set(o.p.c ?? '#ffffff')); if (b) b.setMatrixAt(i, o.dark ? NIGHT : M);
+      if (k[0] === 'l' && !o.dark && !o.moved && o.p.pool && e < CAP) { const d = k === 'lampA' ? 1.6 : 0; M.makeTranslation(o.p.x + Math.cos(o.p.a) * d, 0.1, o.p.z + Math.sin(o.p.a) * d); this.cone.setMatrixAt(e, M); this.cone.setColorAt(e++, C.set(o.p.pool[3])); }
       if (o.p.pool && !o.dark && p < CAP * 2) { const [x, z, size, c] = o.p.pool; M.makeScale(size, 1, size).setPosition(x, 0.17, z); this.pool.setMatrixAt(p, M); this.pool.setColorAt(p++, C.set(c)); if (p < CAP * 2) { M.makeScale(size * 0.13, 1, size * 1.05).setPosition(x, 0.175, z + size * 0.22); this.pool.setMatrixAt(p, M); this.pool.setColorAt(p++, C.set(c).multiplyScalar(1.25)); } }
     }
-    for (const [k, [a, b]] of this.draw) { const c = n.get(k) ?? 0; for (const q of [a, b]) if (q) { q.count = c; q.instanceMatrix.needsUpdate = true; } if (a.instanceColor) a.instanceColor.needsUpdate = true; } this.pool.count = p; this.pool.instanceMatrix.needsUpdate = true; if (this.pool.instanceColor) this.pool.instanceColor.needsUpdate = true;
+    for (const [k, [a, b]] of this.draw) { const c = n.get(k) ?? 0; for (const q of [a, b]) if (q) { q.count = c; q.instanceMatrix.needsUpdate = true; } if (a.instanceColor) a.instanceColor.needsUpdate = true; } this.cone.count = e; this.cone.instanceMatrix.needsUpdate = true; if (this.cone.instanceColor) this.cone.instanceColor.needsUpdate = true; this.pool.count = p; this.pool.instanceMatrix.needsUpdate = true; if (this.pool.instanceColor) this.pool.instanceColor.needsUpdate = true;
   }
 }
 /** Height of the ground: pavements are a step up. */

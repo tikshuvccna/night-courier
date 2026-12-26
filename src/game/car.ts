@@ -39,7 +39,9 @@ export class Car implements Body {
   // autopilot state
   from = 0; to = 0; wait = 0; stuck = 0; phase = 0; tx = 0; tz = 0; skip = 0; lane = 1;
   /** Helicopter: -1 coming down, 0 on the ground, 1 flying. */
-  lift = 0; rot = 0; private bob = Math.random() * 6;
+  lift = 0; rot = 0;
+  /** How far the wheels have rolled, where the front ones point, and whether the brake lights shine. */
+  roll2 = 0; steer = 0; brake = false; private bob = Math.random() * 6;
   constructor(public kind: string, public color: string, public x: number, public z: number, public a: number) { this.spec = CARS[kind]; this.hp = this.spec.hp; this.model = carModel(kind, color); this.sync(); }
   get speed(): number { return Math.hypot(this.vx, this.vz); }
   get fwd(): number { return this.vx * Math.cos(this.a) + this.vz * Math.sin(this.a); }
@@ -77,7 +79,8 @@ export class Car implements Body {
     if (this.up && this.y > 0.3) { // no road under the wheels: only a little turning
       this.av *= Math.exp(-1.5 * dt); this.a += (this.av + this.spin + d.steer * 0.35) * dt; this.x += this.vx * dt; this.z += this.vz * dt; this.slip = 0; this.ride(dt, 0); const r = this.spec.w * 0.5, k = this.spec.l * 0.5 - r; return Math.max(wallHit(this, r, Math.cos(this.a) * k, Math.sin(this.a) * k), wallHit(this, r, -Math.cos(this.a) * k, -Math.sin(this.a) * k));
     }
-    const c = Math.cos(this.a), s = Math.sin(this.a); let f = this.vx * c + this.vz * s; const f0 = f; let q = -this.vx * s + this.vz * c; const S = this.spec, max = S.max * boost;
+    this.steer += (d.steer * 0.48 - this.steer) * Math.min(1, dt * 10); this.brake = d.gas < 0 && this.fwd > 1 || d.hand;
+    const c = Math.cos(this.a), s = Math.sin(this.a); let f = this.vx * c + this.vz * s; const f0 = f; this.roll2 += clamp(d.hand ? 0 : f * 2.4, -21, 21) * dt; let q = -this.vx * s + this.vz * c; const S = this.spec, max = S.max * boost;
     if (d.gas > 0) f += (f < 0 ? S.acc * 2.4 : S.acc * boost * Math.max(0, 1 - f / max)) * d.gas * dt; else if (d.gas < 0) f += (f > 0 ? S.acc * 2.6 : S.acc * 0.8 * Math.max(0, 1 + f / (max * 0.42))) * d.gas * dt; else f *= Math.exp(-0.65 * dt);
     if (d.hand) f *= Math.exp(-1.3 * dt); if (f > max) f += (max - f) * Math.min(1, dt * 2);
     const g = S.grip * gripUp * (d.hand ? 0.24 : 1); q *= Math.exp(-g * dt); this.slip = clamp(Math.abs(q) / 9, 0, 1);
@@ -87,7 +90,7 @@ export class Car implements Body {
   }
   /** Steers towards a point. */
   seek(x: number, z: number, top: number): Drive { const t = turnTo(this.a, Math.atan2(z - this.z, x - this.x)), f = this.fwd, slow = Math.abs(t) > 0.7 ? 0.45 : 1; return { gas: f < top * slow ? 1 : f > top * slow + 4 ? -0.7 : 0, steer: clamp(t * 2.4, -1, 1), hand: false, turbo: false }; }
-  sync(): void { if (this.spec.two) { const r = this.role === 'player' ? 'hero' : this.role === 'parked' || this.dead ? 'none' : 'other'; if (r !== this.rid) { this.rid = r; seat(this.model, r, save.look, this.kind); } } this.model.beams.visible = this.role !== 'parked' && !this.dead; if (this.model.rotor) { this.model.rotor.rotation.y = this.rot; this.model.rotor.children[0].visible = this.lift !== 0; } this.model.position.set(this.x, this.y + 0.02 + Math.abs(Math.sin(this.roll)) * this.spec.w * 0.42 * (this.up ? 0 : 1), this.z); this.model.rotation.set(this.spec.two && !this.up && !this.spec.mode ? this.roll * 4 : this.roll, -this.a, this.pitch, 'YXZ'); this.model.shade.position.y = 0.05 - this.y; this.model.shade.scale.x = this.spec.l * (1.45 + this.y * 0.2); }
+  sync(): void { const M = this.model; if (M.wheels) M.wheels.set(this.roll2, this.steer); M.tail.scale.setScalar(this.brake ? 6.4 : 4); if (this.spec.two) { const r = this.role === 'player' ? 'hero' : this.role === 'parked' || this.dead ? 'none' : 'other'; if (r !== this.rid) { this.rid = r; seat(this.model, r, save.look, this.kind); } } this.model.beams.visible = this.role !== 'parked' && !this.dead; if (this.model.rotor) { this.model.rotor.rotation.y = this.rot; this.model.rotor.children[0].visible = this.lift !== 0; } this.model.position.set(this.x, this.y + 0.02 + Math.abs(Math.sin(this.roll)) * this.spec.w * 0.42 * (this.up ? 0 : 1), this.z); this.model.rotation.set(this.spec.two && !this.up && !this.spec.mode ? this.roll * 4 : this.roll, -this.a, this.pitch, 'YXZ'); this.model.shade.position.y = 0.05 - this.y; this.model.shade.scale.x = this.spec.l * (1.45 + this.y * 0.2); }
 }
 /** Two cars touch: push apart and share the speed. Returns the strength of the hit. */
 export function bump(a: Car, b: Car): number {

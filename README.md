@@ -15,3 +15,6 @@
 `npm install`, `npm run dev` (פורט 5218), `npm run build`.
 
 בדיקות (Python Playwright, מתוך `tests/`): `story.py 0 6` (שלבי הסיפור), `drive.py 0 6` (בוט שנוהג באמת), `lessons.py 36`, `logic.py`, `layout.py 360 640`, `extras.py jobs|rest|arms|people`, `world.py roads|sea|air|secrets|fleet|flow`, `games.py`, `exit.py 60 360 640` (יציאה מרכב במגע), `models.py fleet|sea`, `look.py`, `boot.py` (זמן טעינה), `perf.py`. `all.py "story.py 0 13" "world.py air"` מריץ כמה בדיקות במקביל. `GAME_URL` בודק כתובת אחרת. `drive.py`, `logic.py` ו-`look.py` צריכים את שרת הפיתוח.
+
+### בדיקות חלקות וגרפיקה
+`smooth.py [hz] [האטת מעבד]` מודד את השניות הראשונות, `hitch.py` מוצא מאיפה בא פריים ארוך, `ease.py` בודק שירידת איכות לא מקפיאה, `wheels.py` בודק שהגלגלים מסתובבים, `street.py` ו-`closeup.py` מצלמים רחובות ודמויות.

@@ -6,7 +6,7 @@ export interface SaveData {
   mission: number; bosses: string[]; paid: Record<string, true>;
   found: string[]; secrets: string[]; up: Record<string, number>; car: string; cars: string[]; paint: number;
   arms: Record<string, number>; arm: string; gifts: string[]; vest: number; kills: number; nests: number; dizzy: number; jump: number; jobs: number; best: Record<string, number>; ended: boolean; admin: boolean; freeTime: number;
-  opt: { music: number; sfx: number; quality: 0 | 1 | 2 | 3; point: boolean; shake: boolean; calm: boolean; zoom: number };
+  opt: { music: number; sfx: number; quality: 0 | 1 | 2 | 3; point: boolean; shake: boolean; calm: boolean; zoom: number; auto?: 0 | 1 | 2 };
 }
 const KEY = 'night-courier.v1';
 export const ADMIN_CODE = '1234';
