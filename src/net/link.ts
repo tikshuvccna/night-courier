@@ -3,8 +3,8 @@ export interface Hello { n: string; [k: string]: unknown }
 export interface Handlers { seen(id: string, d: Hello): void; event(d: Record<string, unknown>): void; left(id: string): void }
 export interface Link { connect(): Promise<void>; put(d: Hello): void; send(d: Record<string, unknown>): void; now(): number; leave(): void }
 export const MAX = 8;
-/** The public address of the database. It is not a secret: every web page that uses Firebase shows it. */
-const CONFIG = { apiKey: 'AIzaSyAd_JOfuIyAWBixt2mi6ggOt0FGYJqM9MQ', authDomain: 'ospf-gta.firebaseapp.com', databaseURL: 'https://ospf-gta-default-rtdb.firebaseio.com', projectId: 'ospf-gta', appId: '1:509020618130:web:84314e4aab385c3d96154b' };
+/** Only the address of the database: rooms need no login, so no API key is kept here. */
+const CONFIG = { databaseURL: 'https://ospf-gta-default-rtdb.firebaseio.com' };
 
 export function localLink(room: string, id: string, h: Handlers): Link {
   const bc = new BroadcastChannel('night-courier-' + room);
